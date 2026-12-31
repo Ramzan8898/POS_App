@@ -1,30 +1,39 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { cloudList } from "../../lib/cloud-data";
+import { firebaseConfigured } from "../../lib/firebase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import {
-    ActivityIndicator,
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-} from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AppIcon from "../../components/AppIcon";
 import Header from "../../components/header";
+import {
+  EmptyState,
+  LoadingState,
+  PrimaryButton,
+  StatusBadge,
+} from "../../components/ui";
+import { API_ORIGIN } from "../../lib/config.js";
+import { formatCurrency, resolveMediaUrl, useAppTheme } from "../../lib/theme";
 
-const BASE_URL = "http://192.168.1.17:8000";
+const BASE_URL = API_ORIGIN;
 
 export default function ProductDetail() {
-  const { id } = useLocalSearchParams(); //
+  const { id } = useLocalSearchParams();
   const router = useRouter();
+  const { colors, isDark, shadow } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchProductDetail = async () => {
+  const fetchProductDetail = useCallback(async () => {
     try {
+      if (firebaseConfigured) {
+        setProduct((await cloudList("products")).find(p => String(p.id) === String(id)) || null);
+        return;
+      }
       const token = await AsyncStorage.getItem("token");
-
       const res = await fetch(`${BASE_URL}/api/products/${id}`, {
         method: "GET",
         headers: {
@@ -32,7 +41,6 @@ export default function ProductDetail() {
           Accept: "application/json",
         },
       });
-
       const data = await res.json();
       if (data.product) setProduct(data.product);
     } catch (err) {
@@ -40,138 +48,198 @@ export default function ProductDetail() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     fetchProductDetail();
-  }, []);
+  }, [fetchProductDetail]);
 
-  if (loading)
+  if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1E57A6" />
-        <Text>Loading Product...</Text>
+      <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
+        <Header title="Product Detail" showBack />
+        <LoadingState label="Loading product..." />
       </View>
     );
+  }
 
-  if (!product)
+  if (!product) {
     return (
-      <View style={styles.center}>
-        <Text style={{ fontSize: 18, color: "red" }}>Product Not Found</Text>
+      <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
+        <Header title="Product Detail" showBack />
+        <EmptyState
+          icon="package-variant"
+          title="Product not found"
+          message="This item may have been removed from the catalog."
+          actionLabel="Go Back"
+          onAction={() => router.back()}
+        />
       </View>
     );
+  }
+
+  const stock = Number(product.product_store ?? 0);
+  const buy = Number(product.buying_price ?? 0);
+  const sell = Number(product.selling_price ?? 0);
+  const margin = sell - buy;
+  const imgUri = resolveMediaUrl(product.product_image);
+
+  const rows = [
+    { icon: "category", label: "Product Code", value: product.product_code || "N/A" },
+    { icon: "layers", label: "Category", value: product.category?.name || "N/A" },
+    { icon: "truck-outline", label: "Supplier", value: product.supplier?.shopname || "N/A" },
+    { icon: "package-variant", label: "Available Stock", value: `${stock} units` },
+  ];
 
   return (
-    <View style={styles.screen}>
-      <Header title="Product Detail" />
+    <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
+      <Header title="Product Detail" showBack />
 
-      <ScrollView contentContainerStyle={styles.content}>
-        {/* IMAGE */}
-        <View style={styles.imgView}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 20) + 20 },
+        ]}
+      >
+        <View
+          style={[
+            styles.imageCard,
+            shadow.md,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
           <Image
-            source={
-              product.product_image
-                ? { uri: `${BASE_URL}/storage/${product.product_image}` }
-                : require("../../assets/images/product.webp")
-            }
+            source={imgUri ? { uri: imgUri } : require("../../assets/images/product.webp")}
             style={styles.img}
+            resizeMode="cover"
           />
+          <View style={styles.badgeOverlay}>
+            <StatusBadge
+              label={stock <= 0 ? "Out of stock" : stock <= 5 ? "Low stock" : "In stock"}
+              tone={stock <= 0 ? "danger" : stock <= 5 ? "warning" : "success"}
+            />
+          </View>
         </View>
 
-        {/* NAME */}
-        <Text style={styles.title}>{product.product_name}</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{product.product_name}</Text>
 
-        {/* DETAILS */}
-        <View style={styles.box}>
-          <DetailRow label="Product Code" value={product.product_code} />
-          <DetailRow label="Category" value={product.category?.name} />
-          <DetailRow label="Supplier" value={product.supplier?.shopname} />
-          <DetailRow label="Stock" value={product.product_store} />
-          <DetailRow
-            label="Buying Price"
-            value={`Rs ${product.buying_price}`}
-          />
-          <DetailRow
-            label="Selling Price"
-            value={`Rs ${product.selling_price}`}
-          />
+        {/* Pricing Trio */}
+        <LinearGradient
+          colors={[colors.heroStart, colors.heroMid]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.priceBanner, shadow.lg]}
+        >
+          <View style={styles.priceCol}>
+            <Text style={styles.priceLabel}>BUYING</Text>
+            <Text style={styles.priceVal}>{formatCurrency(buy)}</Text>
+          </View>
+          <View style={styles.priceDivider} />
+          <View style={styles.priceCol}>
+            <Text style={styles.priceLabel}>SELLING</Text>
+            <Text style={[styles.priceVal, { color: colors.champagne }]}>{formatCurrency(sell)}</Text>
+          </View>
+          <View style={styles.priceDivider} />
+          <View style={styles.priceCol}>
+            <Text style={styles.priceLabel}>MARGIN</Text>
+            <Text style={[styles.priceVal, { color: margin >= 0 ? "#4ADE80" : "#F87171" }]}>
+              {formatCurrency(margin)}
+            </Text>
+          </View>
+        </LinearGradient>
+
+        {/* Specification Card */}
+        <View
+          style={[
+            styles.box,
+            shadow.sm,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          {rows.map((row, idx) => (
+            <View
+              key={row.label}
+              style={[
+                styles.row,
+                idx < rows.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border },
+              ]}
+            >
+              <View style={[styles.rowIcon, { backgroundColor: colors.primarySoft }]}>
+                <AppIcon
+                  name={row.icon}
+                  size={16}
+                  color={isDark ? colors.goldStrong : colors.primary}
+                />
+              </View>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>{row.label}</Text>
+              <Text style={[styles.value, { color: colors.text }]}>{row.value}</Text>
+            </View>
+          ))}
         </View>
 
-        {/* BACK BUTTON */}
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <MaterialIcons name="arrow-back" size={22} color="#fff" />
-          <Text style={styles.backText}>Back</Text>
-        </TouchableOpacity>
+        <PrimaryButton
+          title="Back to Products"
+          icon="arrow-left"
+          variant="secondary"
+          onPress={() => router.back()}
+        />
       </ScrollView>
     </View>
   );
 }
 
-function DetailRow({ label, value }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value ?? "N/A"}</Text>
-    </View>
-  );
-}
-
-/* ------------------- STYLES ------------------- */
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#fff" },
-  center: { flex: 1, justifyContent: "center", alignItems: "center" },
-  content: { padding: 20, paddingBottom: 100,flex:1 },
-
-  img: {
-    width: "80%",
-    height: 280,
-    borderRadius: 12,
+  screen: { flex: 1 },
+  content: { paddingHorizontal: 18, paddingTop: 14 },
+  imageCard: {
+    borderRadius: 24,
+    borderWidth: 1,
+    overflow: "hidden",
+    position: "relative",
+    backgroundColor: "#E8ECF4",
+  },
+  img: { width: "100%", height: 250 },
+  badgeOverlay: { position: "absolute", top: 14, right: 14 },
+  title: {
+    fontSize: 23,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+    marginTop: 18,
+    marginBottom: 16,
+  },
+  priceBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 20,
+    paddingVertical: 18,
+    paddingHorizontal: 12,
+    marginBottom: 18,
+  },
+  priceCol: { flex: 1, alignItems: "center" },
+  priceLabel: { color: "#AFC0DC", fontSize: 9.5, fontWeight: "800", letterSpacing: 1.2 },
+  priceVal: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "800",
+    marginTop: 5,
+    fontVariant: ["tabular-nums"],
+  },
+  priceDivider: { width: 1, height: 34, backgroundColor: "rgba(255,255,255,0.14)" },
+  box: {
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: "hidden",
     marginBottom: 20,
   },
-
-  imgView: {
-    flex: 1,
-    backgroundColor: "#f6f6f6",
-    justifyContent:'center',
-    alignItems:'center'
-  },
-
-  title: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#1E57A6",
-    textAlign: "center",
-    marginTop:10
-  },
-
-  box: {
-    backgroundColor: "#fafafa",
-    borderRadius: 12,
-    padding: 15,
-    elevation: 2,
-    marginBottom: 30,
-  },
-
   row: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#eee",
-  },
-
-  label: { fontSize: 15, fontWeight: "600", color: "#555" },
-  value: { fontSize: 15, fontWeight: "700", color: "#000" },
-
-  backBtn: {
-    backgroundColor: "#1E57A6",
-    paddingVertical: 10,
-    borderRadius: 8,
-    flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    gap: 11,
   },
-
-  backText: { color: "#fff", marginLeft: 6, fontSize: 15, fontWeight: "600" },
+  rowIcon: { width: 34, height: 34, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  label: { flex: 1, fontSize: 13.5, fontWeight: "600" },
+  value: { fontSize: 14, fontWeight: "700" },
 });

@@ -1,65 +1,36 @@
-import Entypo from "@expo/vector-icons/Entypo";
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
-import { useRef, useState } from "react";
-import {
-    Alert,
-    Animated,
-    Image,
-    Pressable,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-} from "react-native";
+import { useState } from "react";
+import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { API_ROOT } from "../lib/config.js";
+import { useAppTheme } from "../lib/theme";
+import AppIcon from "./AppIcon";
 import InputField from "./input";
+import { PrimaryButton } from "./ui";
 
-const BASE_URL = "http://192.168.1.17:8000/api";
+const BASE_URL = API_ROOT;
 
 export default function AddUser({ title = "Employee", onSuccess, onClose }) {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-
+  const { colors } = useAppTheme();
   const [image, setImage] = useState(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [salary, setSalary] = useState(""); // employee only
-  const [balance, setBalance] = useState(""); // customer only
-  const [shopname, setShopName] = useState(""); // customer only
+  const [salary, setSalary] = useState("");
+  const [balance, setBalance] = useState("");
+  const [shopname, setShopName] = useState("");
   const [address, setAddress] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // PICK IMAGE
   const pickImage = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       quality: 0.7,
     });
-
     if (!res.canceled) setImage(res.assets[0]);
   };
 
-  // BUTTON ANIMATION
-  const animate = () => {
-    Animated.sequence([
-      Animated.timing(scaleAnim, {
-        toValue: 0.9,
-        duration: 120,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scaleAnim, {
-        toValue: 1,
-        duration: 120,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
-
-  // SUBMIT FORM
   const handleSave = async () => {
-    animate();
-
     if (!name || !phone) {
       return Alert.alert("Validation", "Name & phone are required!");
     }
@@ -74,13 +45,12 @@ export default function AddUser({ title = "Employee", onSuccess, onClose }) {
       form.append("address", address);
 
       let endpoint = "";
-
       if (title === "Employee") {
         form.append("salary", salary);
         endpoint = `${BASE_URL}/employee/store`;
       } else if (title === "Customer") {
         form.append("balance", balance);
-        form.append("shopname", shopname); // FINAL FIX
+        form.append("shopname", shopname);
         endpoint = `${BASE_URL}/customer/store`;
       }
 
@@ -97,13 +67,12 @@ export default function AddUser({ title = "Employee", onSuccess, onClose }) {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
-          "Content-Type": "multipart/form-data", // 👈 REQUIRED FIX
+          "Content-Type": "multipart/form-data",
         },
         body: form,
       });
 
       const data = await res.json();
-      console.log("STORE RESPONSE:", data);
 
       if (data.success || data.Message) {
         Alert.alert("Success", `${title} added successfully!`);
@@ -122,142 +91,121 @@ export default function AddUser({ title = "Employee", onSuccess, onClose }) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>Add {title}</Text>
-
-      {/* IMAGE PICKER */}
-      <View style={styles.imageRow}>
-        <Image
-          source={
-            image
-              ? { uri: image.uri }
-              : require("../assets/images/placeholder.jpg")
-          }
-          style={styles.profile}
-        />
-
-        <TouchableOpacity style={styles.browseBtn} onPress={pickImage}>
-          <Text style={styles.browseText}>Select Image</Text>
-        </TouchableOpacity>
+      <View style={styles.header}>
+        <Text style={[styles.eyebrow, { color: colors.goldText }]}>NEW RECORD</Text>
+        <Text style={[styles.heading, { color: colors.text }]}>Add {title}</Text>
       </View>
 
-      {/* NAME */}
+      <Pressable onPress={pickImage} style={styles.imageRow}>
+        <View style={[styles.avatarWrap, { borderColor: colors.goldBorder, backgroundColor: colors.primarySoft }]}>
+          <Image
+            source={image ? { uri: image.uri } : require("../assets/images/placeholder.jpg")}
+            style={styles.profile}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.photoTitle, { color: colors.text }]}>Profile photo</Text>
+          <Text style={[styles.photoSub, { color: colors.textSecondary }]}>
+            {image ? "Tap to replace image" : "Optional · Tap to choose from gallery"}
+          </Text>
+        </View>
+        <View style={[styles.browseChip, { backgroundColor: colors.primarySoft }]}>
+          <AppIcon name="image-plus" size={16} color={colors.primary} />
+        </View>
+      </Pressable>
+
       <InputField
+        label="Full Name"
         placeholder="Enter name"
         value={name}
         onChangeText={setName}
-        iconLeft={<Entypo name="user" size={20} color="#19529C" />}
+        iconLeft={<AppIcon name="user" size={18} color={colors.muted} />}
       />
-
-      {/* PHONE */}
       <InputField
-        placeholder="Enter phone"
+        label="Phone Number"
+        placeholder="03XX-XXXXXXX"
         value={phone}
         onChangeText={setPhone}
         keyboardType="phone-pad"
-        iconLeft={<MaterialIcons name="phone" size={20} color="#19529C" />}
+        iconLeft={<AppIcon name="phone" size={18} color={colors.muted} />}
       />
 
-      {/* EMPLOYEE FIELD */}
       {title === "Employee" && (
         <InputField
-          placeholder="Enter salary"
+          label="Monthly Salary"
+          placeholder="0"
           value={salary}
           onChangeText={setSalary}
           keyboardType="numeric"
-          iconLeft={<MaterialIcons name="payments" size={20} color="#19529C" />}
+          iconLeft={<AppIcon name="payments" size={18} color={colors.muted} />}
         />
       )}
 
-      {/* CUSTOMER FIELDS */}
       {title === "Customer" && (
         <>
           <InputField
-            placeholder="Enter balance"
+            label="Opening Balance"
+            placeholder="0"
             value={balance}
             onChangeText={setBalance}
             keyboardType="numeric"
-            iconLeft={<MaterialIcons name="money" size={20} color="#19529C" />}
+            iconLeft={<AppIcon name="money" size={18} color={colors.muted} />}
           />
-
           <InputField
+            label="Shop Name"
             placeholder="Enter shop name"
             value={shopname}
             onChangeText={setShopName}
-            iconLeft={<Entypo name="shop" size={20} color="#19529C" />}
+            iconLeft={<AppIcon name="shop" size={18} color={colors.muted} />}
           />
         </>
       )}
 
-      {/* ADDRESS */}
       <InputField
+        label="Address"
         placeholder="Enter address"
         value={address}
         onChangeText={setAddress}
         multiline
-        iconLeft={<Entypo name="location" size={20} color="#19529C" />}
+        iconLeft={<AppIcon name="location" size={18} color={colors.muted} />}
       />
 
-      {/* BUTTONS */}
       <View style={styles.btnRow}>
-        <Pressable style={styles.cancelBtn} onPress={onClose}>
-          <Text style={styles.cancelText}>Cancel</Text>
-        </Pressable>
-
-        <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-          <Pressable style={styles.saveBtn} onPress={handleSave}>
-            <Text style={styles.saveText}>{saving ? "Saving..." : "Save"}</Text>
-          </Pressable>
-        </Animated.View>
+        <PrimaryButton title="Cancel" variant="secondary" onPress={onClose} style={{ flex: 1 }} />
+        <PrimaryButton
+          title={saving ? "Saving..." : "Save"}
+          variant="gradient"
+          loading={saving}
+          onPress={handleSave}
+          style={{ flex: 1.4 }}
+        />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { paddingVertical: 25 },
-  heading: {
-    fontSize: 24,
-    fontWeight: "bold",
-    paddingHorizontal: 25,
-    marginBottom: 25,
-    color: "#1E57A6",
-  },
+  container: { paddingVertical: 14 },
+  header: { paddingHorizontal: 20, marginBottom: 16 },
+  eyebrow: { fontSize: 10, fontWeight: "800", letterSpacing: 1.4 },
+  heading: { fontSize: 22, fontWeight: "800", letterSpacing: -0.4, marginTop: 3 },
   imageRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 25,
-    marginBottom: 20,
-  },
-  profile: {
-    width: 80,
-    height: 80,
-    borderRadius: 50,
-    marginRight: 15,
-    borderWidth: 2,
-    borderColor: "#ddd",
-  },
-  browseBtn: {
-    borderWidth: 1,
-    borderColor: "#1E57A6",
-    paddingVertical: 10,
     paddingHorizontal: 20,
-    borderRadius: 10,
+    marginBottom: 18,
+    gap: 13,
   },
-  browseText: { color: "#1E57A6" },
-  btnRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 25,
-    paddingHorizontal: 25,
+  avatarWrap: {
+    width: 62,
+    height: 62,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    overflow: "hidden",
   },
-  cancelBtn: {
-    borderWidth: 2,
-    borderColor: "#F48424",
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-  },
-  cancelText: { color: "#F48424", fontWeight: "bold" },
-  saveBtn: { backgroundColor: "#1E57A6", padding: 12, borderRadius: 10 },
-  saveText: { color: "#fff", fontWeight: "bold" },
+  profile: { width: "100%", height: "100%" },
+  photoTitle: { fontSize: 14, fontWeight: "700" },
+  photoSub: { fontSize: 12, marginTop: 2 },
+  browseChip: { width: 38, height: 38, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  btnRow: { flexDirection: "row", gap: 10, marginTop: 10, paddingHorizontal: 20 },
 });

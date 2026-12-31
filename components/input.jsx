@@ -1,112 +1,108 @@
-// components/InputField.jsx
-
-import Entypo from "@expo/vector-icons/Entypo";
-import { useRef, useState } from "react";
-import {
-  Animated,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useState } from "react";
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { useAppTheme } from "../lib/theme";
+import AppIcon from "./AppIcon";
 
 export default function InputField({
   label,
   placeholder,
   secure = false,
   iconLeft,
+  multiline = false,
+  style,
   ...props
 }) {
-  const borderAnim = useRef(new Animated.Value(0)).current;
+  const { colors, isDark } = useAppTheme();
+  const [focused, setFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const animateField = (to) => {
-    Animated.timing(borderAnim, {
-      toValue: to,
-      duration: 150,
-      useNativeDriver: false,
-    }).start();
-  };
-
   return (
-    <View style={styles.fieldWrapper}>
-      {label && <Text style={styles.label}>{label}</Text>}
+    <View style={[styles.fieldWrapper, style]}>
+      {label ? <Text style={[styles.label, { color: colors.text }]}>{label}</Text> : null}
 
-      <Animated.View
+      <View
         style={[
           styles.inputContainer,
+          multiline && styles.multilineContainer,
           {
-            borderColor: borderAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: ["#C6C6C6", "#19529C"],
-            }),
+            backgroundColor: colors.surfaceAlt,
+            borderColor: focused
+              ? isDark
+                ? colors.gold
+                : colors.primary
+              : colors.border,
           },
         ]}
       >
-        <View style={styles.row}>
-          {/* LEFT ICON */}
-          {iconLeft && <View style={styles.leftIcon}>{iconLeft}</View>}
+        {iconLeft ? <View style={styles.leftIcon}>{iconLeft}</View> : null}
 
-          {/* INPUT BOX */}
-          <TextInput
-            style={[styles.input, { flex: 1 }]}
-            placeholder={placeholder}
-            placeholderTextColor="#999"
-            secureTextEntry={secure && !showPassword}
-            onFocus={() => animateField(1)}
-            onBlur={() => animateField(0)}
-            {...props}
-          />
+        <TextInput
+          style={[
+            styles.input,
+            multiline && styles.multilineInput,
+            { color: colors.text },
+          ]}
+          placeholder={placeholder}
+          placeholderTextColor={colors.muted}
+          secureTextEntry={secure && !showPassword}
+          multiline={multiline}
+          textAlignVertical={multiline ? "top" : "center"}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          {...props}
+        />
 
-          {/* RIGHT ICON FOR PASSWORD */}
-          {secure && (
-            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-              <Entypo
-                name={showPassword ? "eye-with-line" : "eye"}
-                size={22}
-                color="#19529C"
-              />
-            </TouchableOpacity>
-          )}
-        </View>
-      </Animated.View>
+        {secure ? (
+          <TouchableOpacity onPress={() => setShowPassword(!showPassword)} hitSlop={8}>
+            <AppIcon
+              name={showPassword ? "eye-off-outline" : "eye-outline"}
+              size={18}
+              color={colors.muted}
+            />
+          </TouchableOpacity>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fieldWrapper: {
-    marginBottom: 25,
-    paddingHorizontal: 25,
+    marginBottom: 14,
+    paddingHorizontal: 20,
   },
-
   label: {
     marginBottom: 6,
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#19529C",
+    fontSize: 12,
+    fontWeight: "700",
+    marginLeft: 2,
   },
-
   inputContainer: {
-    borderWidth: 2,
-    borderRadius: 12,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    backgroundColor: "#F8F9FB",
-  },
-
-  row: {
     flexDirection: "row",
     alignItems: "center",
+    minHeight: 50,
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    gap: 10,
   },
-
+  multilineContainer: {
+    alignItems: "flex-start",
+    paddingVertical: 12,
+    minHeight: 84,
+  },
   leftIcon: {
-    marginRight: 8,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 2,
   },
-
   input: {
-    fontSize: 16,
-    color: "#000",
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "500",
+    paddingVertical: 0,
+  },
+  multilineInput: {
+    minHeight: 60,
   },
 });

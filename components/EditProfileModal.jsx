@@ -1,17 +1,25 @@
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
+  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { resolveMediaUrl, useAppTheme } from "../lib/theme";
+import AppIcon from "./AppIcon";
+import InputField from "./input";
+import { PrimaryButton } from "./ui";
 
 export default function EditProfileModal({ visible, user, onClose, onSave }) {
+  const { colors, shadow } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
   const [username, setUserName] = useState("");
   const [email, setEmail] = useState("");
@@ -20,10 +28,10 @@ export default function EditProfileModal({ visible, user, onClose, onSave }) {
 
   useEffect(() => {
     if (visible && user) {
-      setName(user.name);
-      setUserName(user.username);
-      setEmail(user.email); // 🔥 REQUIRED
-      setPhoto(user.photo);
+      setName(user.name || "");
+      setUserName(user.username || "");
+      setEmail(user.email || "");
+      setPhoto(user.photo || null);
     }
   }, [visible, user]);
 
@@ -39,123 +47,123 @@ export default function EditProfileModal({ visible, user, onClose, onSave }) {
     setSaving(true);
     const ok = await onSave({ name, username, email, photo });
     setSaving(false);
-
-    if (ok) onClose(); // CLOSE MODAL AFTER SUCCESS
+    if (ok) onClose();
   };
 
+  const resolvedPhoto = resolveMediaUrl(photo);
+
   return (
-    <Modal visible={visible} transparent animationType="slide">
-      <View style={styles.overlay}>
-        <View style={styles.modalBox}>
-          <Text style={styles.title}>Edit Profile</Text>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        style={styles.root}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
+          onPress={onClose}
+        />
+        <View
+          style={[
+            styles.modalBox,
+            shadow.lg,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              paddingBottom: Math.max(insets.bottom, 18) + 8,
+            },
+          ]}
+        >
+          <View style={[styles.handle, { backgroundColor: colors.muted }]} />
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <View style={styles.header}>
+              <Text style={[styles.eyebrow, { color: colors.goldText }]}>ACCOUNT SETTINGS</Text>
+              <Text style={[styles.title, { color: colors.text }]}>Edit Profile</Text>
+            </View>
 
-          <TouchableOpacity onPress={pickImage} style={styles.center}>
-            <Image
-              source={
-                photo
-                  ? {
-                      uri: photo.startsWith("http")
-                        ? photo
-                        : `http://192.168.1.17:8000/storage/${photo}`,
-                    }
-                  : require("../assets/images/placeholder.jpg")
-              }
-              style={styles.avatar}
+            <Pressable onPress={pickImage} style={styles.center}>
+              <View style={[styles.avatarWrap, { borderColor: colors.goldBorder, backgroundColor: colors.primarySoft }]}>
+                <Image
+                  source={
+                    resolvedPhoto
+                      ? { uri: resolvedPhoto }
+                      : require("../assets/images/placeholder.jpg")
+                  }
+                  style={styles.avatar}
+                />
+              </View>
+              <View style={[styles.changeBadge, { backgroundColor: colors.primarySoft }]}>
+                <AppIcon name="image-plus" size={14} color={colors.primary} />
+                <Text style={[styles.changePhoto, { color: colors.primary }]}>Change photo</Text>
+              </View>
+            </Pressable>
+
+            <InputField
+              label="Full Name"
+              value={name}
+              onChangeText={setName}
+              placeholder="Your full name"
+              iconLeft={<AppIcon name="user" size={18} color={colors.muted} />}
             />
-            <Text style={styles.changePhoto}>Change Photo</Text>
-          </TouchableOpacity>
+            <InputField
+              label="Username"
+              value={username}
+              onChangeText={setUserName}
+              placeholder="Username"
+              autoCapitalize="none"
+              iconLeft={<AppIcon name="account-circle-outline" size={18} color={colors.muted} />}
+            />
+            <InputField
+              label="Email Address"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@business.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              iconLeft={<AppIcon name="email-outline" size={18} color={colors.muted} />}
+            />
 
-          <Text style={styles.label}>Full Name</Text>
-          <TextInput style={styles.input} value={name} onChangeText={setName} />
-
-          <Text style={styles.label}>Username</Text>
-          <TextInput
-            style={styles.input}
-            value={username}
-            onChangeText={setUserName}
-          />
-
-          <Text style={styles.label}>Email</Text>
-          <TextInput
-            style={styles.input}
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-          />
-
-          <View style={styles.row}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.saveBtn}
-              disabled={saving}
-              onPress={handleSave}
-            >
-              {saving ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.saveText}>Save</Text>
-              )}
-            </TouchableOpacity>
-          </View>
+            <View style={styles.row}>
+              <PrimaryButton title="Cancel" variant="secondary" onPress={onClose} style={{ flex: 1 }} />
+              <PrimaryButton
+                title={saving ? "Saving..." : "Save changes"}
+                variant="gradient"
+                loading={saving}
+                onPress={handleSave}
+                style={{ flex: 1.4 }}
+              />
+            </View>
+          </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.4)",
-  },
+  root: { flex: 1, justifyContent: "flex-end" },
   modalBox: {
-    backgroundColor: "#fff",
-    padding: 20,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    maxHeight: "90%",
+    paddingTop: 10,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 1,
   },
-  title: {
-    fontSize: 20,
-    fontWeight: "700",
-    textAlign: "center",
-    color: "#1E57A6",
+  handle: { width: 40, height: 4, borderRadius: 2, opacity: 0.35, alignSelf: "center", marginBottom: 12 },
+  header: { paddingHorizontal: 20, marginBottom: 12 },
+  eyebrow: { fontSize: 10, fontWeight: "800", letterSpacing: 1.4 },
+  title: { fontSize: 22, fontWeight: "800", letterSpacing: -0.4, marginTop: 3 },
+  center: { alignItems: "center", marginVertical: 14 },
+  avatarWrap: { width: 92, height: 92, borderRadius: 28, borderWidth: 2, overflow: "hidden" },
+  avatar: { width: "100%", height: "100%" },
+  changeBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    marginTop: 10,
   },
-  center: { alignItems: "center" },
-  avatar: {
-    width: 90,
-    height: 90,
-    borderRadius: 60,
-    borderWidth: 3,
-    borderColor: "#1E57A6",
-  },
-  changePhoto: { marginTop: 5, color: "#1E57A6", fontWeight: "700" },
-  label: { marginTop: 15, color: "#333" },
-  input: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 10,
-    padding: 10,
-    marginTop: 6,
-    fontSize: 16,
-  },
-  row: { flexDirection: "row", justifyContent: "space-between", marginTop: 25 },
-  cancelBtn: {
-    borderWidth: 2,
-    borderColor: "#F48424",
-    paddingVertical: 10,
-    paddingHorizontal: 25,
-    borderRadius: 10,
-  },
-  cancelText: { color: "#F48424", fontWeight: "700" },
-  saveBtn: {
-    backgroundColor: "#1E57A6",
-    paddingVertical: 12,
-    paddingHorizontal: 25,
-    borderRadius: 10,
-  },
-  saveText: { color: "#fff", fontWeight: "700" },
+  changePhoto: { fontSize: 12, fontWeight: "700" },
+  row: { flexDirection: "row", gap: 10, marginTop: 10, paddingHorizontal: 20 },
 });

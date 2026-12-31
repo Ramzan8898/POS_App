@@ -1,132 +1,581 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import Cards from "../../components/cards";
-import Header from "../../components/header";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import AppIcon from "../../components/AppIcon";
+import BrandEmblem from "../../components/BrandEmblem";
+import Sidebar from "../../components/sidebar";
+import { Avatar, SectionHeader } from "../../components/ui";
+import { API_ROOT } from "../../lib/config.js";
+import { cloudList, subscribeCloudChanges } from "../../lib/cloud-data";
+import { firebaseConfigured } from "../../lib/firebase";
+import { useAppTheme } from "../../lib/theme";
 
-const BASE_URL = "http://192.168.1.17:8000";
+const endpoints = ["products", "orders", "customers", "employees"];
+const countItems = (payload, name) => {
+  if (Array.isArray(payload)) return payload.length;
+  const keys = [name, name[0].toUpperCase() + name.slice(1), "data", "items"];
+  for (const key of keys) if (Array.isArray(payload?.[key])) return payload[key].length;
+  return null;
+};
 
-export default function Index() {
+export default function Dashboard() {
   const router = useRouter();
+  const { colors, isDark, shadow } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const [user, setUser] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [counts, setCounts] = useState({
+    products: null,
+    orders: null,
+    customers: null,
+    employees: null,
+  });
+  const [refreshing, setRefreshing] = useState(false);
+  const [connected, setConnected] = useState(null);
 
-  const [productCount, setProductCount] = useState(0);
-  const [employeeCount, setEmployeeCount] = useState(0);
-  const [customerCount, setCustomerCount] = useState(0);
-  const [ordersCount, setOrderCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-
-  const getLength = (obj, keys) => {
-    for (let k of keys) {
-      if (obj[k] && Array.isArray(obj[k])) return obj[k].length;
+  const load = useCallback(async () => {
+    const rawUser = await AsyncStorage.getItem("user");
+    if (rawUser) {
+      try {
+        setUser(JSON.parse(rawUser));
+      } catch {}
     }
-    return 0;
-  };
-
-  const loadDashboard = async () => {
-    try {
-      const token = await AsyncStorage.getItem("token");
-      const headers = {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/json",
-      };
-
-      // PRODUCTS
-      const productsRes = await fetch(`${BASE_URL}/api/products`, { headers });
-      const productsData = await productsRes.json();
-      setProductCount(
-        getLength(productsData, ["products", "Products", "data", "items"])
-      );
-
-      // ORDERS
-      const ordersRes = await fetch(`${BASE_URL}/api/orders`, { headers });
-      const ordersData = await ordersRes.json();
-      setOrderCount(
-        getLength(ordersData, ["orders", "Orders", "data", "items"])
-      );
-
-      // EMPLOYEES
-      const employeesRes = await fetch(`${BASE_URL}/api/employees`, {
-        headers,
-      });
-      const employeesData = await employeesRes.json();
-      setEmployeeCount(
-        getLength(employeesData, ["employees", "Employees", "data", "items"])
-      );
-
-      // CUSTOMERS
-      const customersRes = await fetch(`${BASE_URL}/api/customers`, {
-        headers,
-      });
-      const customersData = await customersRes.json();
-      setCustomerCount(
-        getLength(customersData, ["customers", "Customers", "data", "items"])
-      );
-    } catch (err) {
-      console.log("Dashboard Fetch Error:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadDashboard();
+    const token = await AsyncStorage.getItem("token");
+    if (!token) return;
+    const results = await Promise.allSettled(
+      endpoints.map(async (endpoint) => {
+        if (firebaseConfigured) return cloudList(endpoint);
+        const response = await fetch(`${API_ROOT}/${endpoint}`, {
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error("Unable to load");
+        return response.json();
+      })
+    );
+    let success = false;
+    const next = {};
+    results.forEach((result, index) => {
+      const key = endpoints[index];
+      next[key] = result.status === "fulfilled" ? countItems(result.value, key) : null;
+      if (result.status === "fulfilled") success = true;
+    });
+    setCounts(next);
+    setConnected(success);
   }, []);
 
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1E57A6" />
-      </View>
-    );
-  }
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!firebaseConfigured) return;
+    let disposed = false;
+    let unsubscribe;
+    subscribeCloudChanges(() => { if (!disposed) void load(); }, () => setConnected(false))
+      .then(stop => { if (disposed) stop(); else unsubscribe = stop; })
+      .catch(() => setConnected(false));
+    return () => { disposed = true; unsubscribe?.(); };
+  }, [load]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const firstName =
+    user?.name?.split(" ")[0] || user?.username?.split(" ")[0] || "there";
+  const todayLabel = new Date().toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+
+  const stats = [
+    {
+      label: "Products",
+      sub: "In catalog",
+      value: counts.products,
+      icon: "package-variant",
+      bg: colors.primarySoft,
+      fg: isDark ? colors.goldStrong : colors.primary,
+      path: "/products",
+    },
+    {
+      label: "Orders",
+      sub: "Recorded",
+      value: counts.orders,
+      icon: "receipt-text-outline",
+      bg: colors.goldSoft,
+      fg: colors.goldText,
+      path: "/orders",
+    },
+    {
+      label: "Customers",
+      sub: "Active accounts",
+      value: counts.customers,
+      icon: "account-multiple-outline",
+      bg: colors.infoSoft,
+      fg: colors.info,
+      path: "/customers",
+    },
+    {
+      label: "Team",
+      sub: "Staff members",
+      value: counts.employees,
+      icon: "account-hard-hat-outline",
+      bg: colors.successSoft,
+      fg: colors.success,
+      path: "/employees",
+    },
+  ];
+
+  const shortcuts = [
+    {
+      title: "New Sale",
+      detail: "Fast checkout & invoices",
+      icon: "cart-plus",
+      bg: colors.primarySoft,
+      fg: isDark ? colors.goldStrong : colors.primary,
+      path: "/(tabs)/pos",
+    },
+    {
+      title: "Products",
+      detail: "Stock levels & pricing",
+      icon: "package-variant-closed",
+      bg: colors.goldSoft,
+      fg: colors.goldText,
+      path: "/products",
+    },
+    {
+      title: "Customers",
+      detail: "Profiles & udhaar balances",
+      icon: "account-group-outline",
+      bg: colors.infoSoft,
+      fg: colors.info,
+      path: "/customers",
+    },
+    {
+      title: "Sales History",
+      detail: "View receipts & status",
+      icon: "receipt-text-outline",
+      bg: colors.successSoft,
+      fg: colors.success,
+      path: "/orders",
+    },
+  ];
+
+  const ops = [
+    { title: "Suppliers", icon: "truck-outline", path: "/suppliers", bg: colors.primarySoft, fg: isDark ? colors.goldStrong : colors.primary },
+    { title: "Attendance", icon: "calendar-check", path: "/attendence", bg: colors.successSoft, fg: colors.success },
+    { title: "Salary", icon: "cash-multiple", path: "/salary", bg: colors.goldSoft, fg: colors.goldText },
+    { title: "Roles", icon: "shield-check-outline", path: "/roles", bg: colors.infoSoft, fg: colors.info },
+    { title: "Users", icon: "account-circle-outline", path: "/users", bg: colors.primarySoft, fg: isDark ? colors.goldStrong : colors.primary },
+    { title: "Backup", icon: "cloud-upload-outline", path: "/databasebackup", bg: colors.warningSoft, fg: colors.warning },
+  ];
+
+  const statusColor =
+    connected === false ? colors.danger : connected ? "#4ADE80" : colors.champagne;
+  const statusLabel =
+    connected === false
+      ? "Server offline"
+      : connected
+      ? "Live synced"
+      : "Connecting...";
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#fff" }}>
-      <Header title="Dashboard" />
-
-      <View style={styles.grid}>
-        <Pressable onPress={() => router.push("/products")}>
-          <Cards
-            title="Products"
-            icon="cart-outline"
-            count={productCount}
-            progress={64}
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 98 },
+        ]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
-        </Pressable>
+        }
+      >
+        {/* Top Bar */}
+        <View style={styles.topbar}>
+          <Pressable
+            onPress={() => setSidebarOpen(true)}
+            hitSlop={8}
+            accessibilityLabel="Open navigation menu"
+            style={({ pressed }) => [
+              styles.menuBtn,
+              shadow.sm,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <AppIcon name="menu" size={20} color={colors.text} />
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.overline, { color: colors.goldText }]}>
+              {todayLabel.toUpperCase()}
+            </Text>
+            <Text style={[styles.greeting, { color: colors.text }]}>
+              Good day, {firstName}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => router.push("/(tabs)/profile")}
+            style={({ pressed }) => [pressed && styles.pressed]}
+          >
+            <Avatar uri={user?.photo} name={user?.name || firstName} size={46} rounded={15} ring />
+          </Pressable>
+        </View>
 
-        <Pressable onPress={() => router.push("/orders")}>
-          <Cards
-            title="Total Orders"
-            icon="basket-fill"
-            count={ordersCount}
-            progress={78}
-          />
-        </Pressable>
+        {/* Executive Hero Card */}
+        <LinearGradient
+          colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.hero, shadow.lg]}
+        >
+          <View style={styles.heroOrb1} />
+          <View style={styles.heroOrb2} />
 
-        <Pressable onPress={() => router.push("/employees")}>
-          <Cards
-            title="Employees"
-            icon="account-group"
-            count={employeeCount}
-            progress={92}
-          />
-        </Pressable>
+          <View style={styles.heroTop}>
+            <View style={styles.heroBrand}>
+              <View style={styles.emblemWrap}>
+                <BrandEmblem size={30} />
+              </View>
+              <View>
+                <Text style={styles.heroLabel}>ACTIVE STORE</Text>
+                <Text style={styles.heroTitle}>Wholesale Retail</Text>
+              </View>
+            </View>
+            <Pressable
+              onPress={refresh}
+              hitSlop={10}
+              style={({ pressed }) => [styles.refreshBtn, pressed && { opacity: 0.7 }]}
+            >
+              <AppIcon name="refresh" size={17} color="#E6EEF9" />
+            </Pressable>
+          </View>
 
-        <Pressable onPress={() => router.push("/customers")}>
-          <Cards
-            title="Customers"
-            icon="account-multiple-check"
-            count={customerCount}
-            progress={65}
-          />
-        </Pressable>
-      </View>
-    </View>
+          <Text style={styles.heroCopy}>
+            Manage inventory, run fast POS billing, and track store receivables in real time.
+          </Text>
+
+          <View style={styles.heroBottom}>
+            <View style={styles.statusPill}>
+              <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
+              <Text style={styles.statusText}>{statusLabel}</Text>
+            </View>
+
+            <Pressable
+              onPress={() => router.push("/(tabs)/pos")}
+              style={({ pressed }) => [styles.heroCta, pressed && { opacity: 0.86 }]}
+            >
+              <Text style={styles.heroCtaText}>Start sale</Text>
+              <AppIcon name="arrow-right" size={15} color="#0B1F44" strokeWidth={2.4} />
+            </Pressable>
+          </View>
+        </LinearGradient>
+
+        {/* KPI Grid */}
+        <SectionHeader title="Business overview" meta="Live counts" />
+        <View style={styles.statsGrid}>
+          {stats.map((item) => (
+            <Pressable
+              key={item.label}
+              onPress={() => router.push(item.path)}
+              style={({ pressed }) => [
+                styles.statCard,
+                shadow.sm,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && styles.pressed,
+              ]}
+            >
+              <View style={styles.statTopRow}>
+                <View style={[styles.statIcon, { backgroundColor: item.bg }]}>
+                  <AppIcon name={item.icon} size={18} color={item.fg} />
+                </View>
+                <AppIcon name="chevron-right" size={16} color={colors.muted} />
+              </View>
+              <Text style={[styles.statValue, { color: colors.text }]}>
+                {item.value === null ? "—" : item.value.toLocaleString()}
+              </Text>
+              <Text style={[styles.statLabel, { color: colors.text }]}>{item.label}</Text>
+              <Text style={[styles.statSub, { color: colors.muted }]}>{item.sub}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {/* Quick Access */}
+        <SectionHeader title="Quick access" meta="Daily workflows" />
+        <View style={styles.shortcutList}>
+          {shortcuts.map((item) => (
+            <Pressable
+              key={item.title}
+              onPress={() => router.push(item.path)}
+              style={({ pressed }) => [
+                styles.shortcutCard,
+                shadow.sm,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && styles.pressed,
+              ]}
+            >
+              <View style={[styles.shortcutIcon, { backgroundColor: item.bg }]}>
+                <AppIcon name={item.icon} size={20} color={item.fg} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.shortcutTitle, { color: colors.text }]}>{item.title}</Text>
+                <Text style={[styles.shortcutDetail, { color: colors.textSecondary }]}>
+                  {item.detail}
+                </Text>
+              </View>
+              <View style={[styles.chevronPill, { backgroundColor: colors.surfaceAlt }]}>
+                <AppIcon name="chevron-right" size={16} color={colors.textSecondary} />
+              </View>
+            </Pressable>
+          ))}
+        </View>
+
+        {/* Operations Grid */}
+        <SectionHeader
+          title="Operations & admin"
+          actionLabel="View all"
+          onAction={() => router.push("/(tabs)/profile")}
+        />
+        <View
+          style={[
+            styles.opsContainer,
+            shadow.sm,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          {ops.map((item) => (
+            <Pressable
+              key={item.title}
+              onPress={() => router.push(item.path)}
+              style={({ pressed }) => [styles.opsTile, pressed && styles.pressed]}
+            >
+              <View style={[styles.opsIcon, { backgroundColor: item.bg }]}>
+                <AppIcon name={item.icon} size={20} color={item.fg} />
+              </View>
+              <Text numberOfLines={1} style={[styles.opsLabel, { color: colors.text }]}>
+                {item.title}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <Text style={[styles.footer, { color: colors.muted }]}>
+          GEO MEDICAL STORE · EXECUTIVE POS
+        </Text>
+      </ScrollView>
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: "column", paddingHorizontal: 10, marginTop: 10 },
-  center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  safe: { flex: 1 },
+  content: { paddingHorizontal: 18, paddingTop: 10 },
+  topbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 18,
+  },
+  menuBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  overline: { fontSize: 10, fontWeight: "800", letterSpacing: 1.5 },
+  greeting: { fontSize: 25, fontWeight: "800", letterSpacing: -0.6, marginTop: 3 },
+  hero: {
+    borderRadius: 24,
+    padding: 20,
+    marginBottom: 24,
+    overflow: "hidden",
+    position: "relative",
+  },
+  heroOrb1: {
+    position: "absolute",
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    right: -45,
+    top: -60,
+    backgroundColor: "rgba(245,216,132,0.13)",
+  },
+  heroOrb2: {
+    position: "absolute",
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    left: -40,
+    bottom: -55,
+    backgroundColor: "rgba(255,255,255,0.06)",
+  },
+  heroTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  heroBrand: { flexDirection: "row", alignItems: "center", gap: 11 },
+  emblemWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.96)",
+    borderWidth: 1,
+    borderColor: "rgba(245,216,132,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroLabel: { color: "#F5D884", fontSize: 9, fontWeight: "800", letterSpacing: 1.4 },
+  heroTitle: { color: "#FFFFFF", fontSize: 18, fontWeight: "800", marginTop: 2, letterSpacing: -0.3 },
+  refreshBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroCopy: {
+    color: "#C7D4E8",
+    fontSize: 12.5,
+    lineHeight: 18.5,
+    marginTop: 15,
+    maxWidth: 290,
+  },
+  heroBottom: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 18,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(255,255,255,0.12)",
+  },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.09)",
+  },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusText: { color: "#E6EEF9", fontSize: 11, fontWeight: "700" },
+  heroCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#F5D884",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  heroCtaText: { color: "#0B1F44", fontSize: 12, fontWeight: "800" },
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: 12,
+    marginBottom: 24,
+  },
+  statCard: {
+    width: "48.2%",
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 15,
+  },
+  statTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  statIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statValue: {
+    fontSize: 27,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+    marginTop: 14,
+    fontVariant: ["tabular-nums"],
+  },
+  statLabel: { fontSize: 13, fontWeight: "700", marginTop: 2 },
+  statSub: { fontSize: 11, marginTop: 1 },
+  shortcutList: { gap: 10, marginBottom: 24 },
+  shortcutCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 13,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  shortcutIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  shortcutTitle: { fontSize: 14, fontWeight: "700" },
+  shortcutDetail: { fontSize: 11.5, marginTop: 2 },
+  chevronPill: {
+    width: 28,
+    height: 28,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  opsContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    rowGap: 14,
+  },
+  opsTile: {
+    width: "33.33%",
+    alignItems: "center",
+    gap: 7,
+  },
+  opsIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  opsLabel: { fontSize: 11.5, fontWeight: "700" },
+  pressed: { opacity: 0.82, transform: [{ scale: 0.98 }] },
+  footer: {
+    textAlign: "center",
+    fontSize: 9.5,
+    fontWeight: "700",
+    letterSpacing: 1.4,
+    marginTop: 24,
+  },
 });

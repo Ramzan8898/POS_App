@@ -1,12 +1,7 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useState } from "react";
-import {
-  FlatList,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useAppTheme } from "../lib/theme";
+import AppIcon from "./AppIcon";
 
 export default function DropdownField({
   label = "",
@@ -15,46 +10,79 @@ export default function DropdownField({
   options = [],
 }) {
   const [open, setOpen] = useState(false);
+  const { colors, isDark, shadow } = useAppTheme();
 
   return (
     <View style={styles.wrapper}>
-      {/* FIELD */}
+      {label ? <Text style={[styles.label, { color: colors.text }]}>{label}</Text> : null}
+
       <TouchableOpacity
-        style={styles.input}
+        style={[
+          styles.input,
+          {
+            backgroundColor: colors.surfaceAlt,
+            borderColor: open ? (isDark ? colors.gold : colors.primary) : colors.border,
+          },
+        ]}
         onPress={() => setOpen(!open)}
-        activeOpacity={0.7}
+        activeOpacity={0.78}
       >
-        <MaterialIcons name="category" size={22} color="#19529C" />
-        <Text style={styles.valueText}>
-          {value ? value : label ? label : "Select option"}
+        <AppIcon name="category" size={18} color={colors.muted} />
+        <Text style={[styles.valueText, { color: value ? colors.text : colors.muted }]}>
+          {value || label || "Select option"}
         </Text>
-        <MaterialIcons
+        <AppIcon
           name={open ? "keyboard-arrow-up" : "keyboard-arrow-down"}
-          size={22}
-          color="#19529C"
+          size={18}
+          color={colors.muted}
         />
       </TouchableOpacity>
 
-      {/* OVERLAY DROPDOWN */}
       {open && (
-        <View style={styles.dropdownOverlay}>
-          <View style={styles.dropdownBox}>
-            <FlatList
-              data={options}
-              keyExtractor={(item) => item}
-              renderItem={({ item }) => (
+        <View
+          style={[
+            styles.dropdownBox,
+            shadow.md,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <FlatList
+            data={options}
+            scrollEnabled={options.length > 4}
+            keyExtractor={(item) => item}
+            renderItem={({ item, index }) => {
+              const selected = value === item;
+              return (
                 <TouchableOpacity
-                  style={styles.option}
+                  style={[
+                    styles.option,
+                    index < options.length - 1 && {
+                      borderBottomWidth: 1,
+                      borderBottomColor: colors.border,
+                    },
+                    selected && { backgroundColor: colors.primarySoft },
+                  ]}
                   onPress={() => {
                     onChange(item);
                     setOpen(false);
                   }}
                 >
-                  <Text style={styles.optionText}>{item}</Text>
+                  <Text
+                    style={[
+                      styles.optionText,
+                      {
+                        color: selected ? colors.primary : colors.text,
+                        fontWeight: selected ? "700" : "500",
+                      },
+                    ]}
+                  >
+                    {item}
+                  </Text>
+                  {selected && <AppIcon name="check" size={16} color={colors.primary} />}
                 </TouchableOpacity>
-              )}
-            />
-          </View>
+              );
+            }}
+          />
         </View>
       )}
     </View>
@@ -64,59 +92,45 @@ export default function DropdownField({
 const styles = StyleSheet.create({
   wrapper: {
     width: "100%",
-    paddingHorizontal: 25,
-    marginBottom: 10,
-    position: "relative",
+    paddingHorizontal: 20,
+    marginBottom: 14,
     zIndex: 100,
   },
-
+  label: {
+    marginBottom: 6,
+    fontSize: 12,
+    fontWeight: "700",
+    marginLeft: 2,
+  },
   input: {
     flexDirection: "row",
     alignItems: "center",
+    minHeight: 50,
     borderWidth: 1.5,
-    borderColor: "#1E57A6",
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    justifyContent: "space-between",
-    backgroundColor: "#fff",
-    zIndex: 100,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    gap: 10,
   },
-
   valueText: {
     flex: 1,
-    marginLeft: 10,
-    fontSize: 16,
-    color: "#333",
+    fontSize: 14,
+    fontWeight: "500",
   },
-
-  dropdownOverlay: {
-    position: "absolute",
-    top: 60,
-    left: 25,
-    right: 25,
-    zIndex: 9999,
-  },
-
   dropdownBox: {
-    backgroundColor: "#fff",
-    borderRadius: 10,
+    marginTop: 6,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#D0D7DF",
-    maxHeight: 150,
-    elevation: 6,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
+    maxHeight: 180,
+    overflow: "hidden",
   },
-
   option: {
-    paddingVertical: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 13,
     paddingHorizontal: 15,
   },
-
   optionText: {
-    fontSize: 15,
-    color: "#333",
+    fontSize: 14,
   },
 });

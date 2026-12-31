@@ -1,82 +1,195 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Animated, Easing, StyleSheet, View } from "react-native";
 import {
-  Dimensions,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+  CenterCircleLayer,
+  LeftLeafLayer,
+  RightLeafLayer,
+} from "../../components/BrandEmblem";
+import { firebaseAuth, firebaseConfigured } from "../../lib/firebase";
+import { useAppTheme } from "../../lib/theme";
 
-import { VideoView, useVideoPlayer } from "expo-video";
+const LOGO_SIZE = 196;
 
-const { width, height } = Dimensions.get("window");
-
-export default function SplashVideo() {
+export default function SplashScreen() {
   const router = useRouter();
+  const { colors, isDark } = useAppTheme();
 
-  const player = useVideoPlayer(
-    require("../../assets/videos/splash.mp4"),
-    (player) => {
-      player.loop = false;
-      player.play();
-    }
-  );
+  const [leftAnim] = useState(() => new Animated.Value(0));
+  const [rightAnim] = useState(() => new Animated.Value(0));
+  const [circleAnim] = useState(() => new Animated.Value(0));
+  const [titleAnim] = useState(() => new Animated.Value(0));
+  const [exitAnim] = useState(() => new Animated.Value(1));
 
-  const gotoHome = () => {
-    router.replace("/login");
-  };
-
-  // Fallback (if video fails or hangs)
   useEffect(() => {
-    const timer = setTimeout(gotoHome, 7000);
-    return () => clearTimeout(timer);
-  }, []);
+    let mounted = true;
+    const authCheckPromise = (async () => {
+      const token = await AsyncStorage.getItem("token");
+      const session = firebaseConfigured ? await AsyncStorage.getItem("cloud-session") : null;
+      if (firebaseConfigured && firebaseAuth) await firebaseAuth.authStateReady();
+      return firebaseConfigured ? Boolean(session && firebaseAuth?.currentUser) : Boolean(token);
+    })();
 
-  // Auto navigate when finished
-  useEffect(() => {
-    const sub = player.addListener("ended", gotoHome);
-    return () => sub.remove();
-  }, [player]);
+    const sequence = Animated.sequence([
+      // 1. Left & right leaves slide in simultaneously
+      Animated.parallel([
+        Animated.timing(leftAnim, {
+          toValue: 1,
+          duration: 650,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(rightAnim, {
+          toValue: 1,
+          duration: 650,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]),
+      // 2. Rounded golden circle drops in from top with gentle bounce
+      Animated.spring(circleAnim, {
+        toValue: 1,
+        speed: 9,
+        bounciness: 11,
+        useNativeDriver: true,
+      }),
+      // 3. "Wholesale & Retail" fades and rises smoothly
+      Animated.timing(titleAnim, {
+        toValue: 1,
+        duration: 480,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      // Brief pause on the finished logo
+      Animated.delay(550),
+    ]);
+
+    sequence.start(async ({ finished }) => {
+      if (!finished || !mounted) return;
+      const signedIn = await authCheckPromise;
+      if (!mounted) return;
+      Animated.timing(exitAnim, {
+        toValue: 0,
+        duration: 280,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }).start(({ finished: exitDone }) => {
+        if (!exitDone || !mounted) return;
+        router.replace(signedIn ? "/(tabs)" : "/login");
+      });
+    });
+
+    return () => {
+      mounted = false;
+      sequence.stop();
+      exitAnim.stopAnimation();
+    };
+  }, [circleAnim, exitAnim, leftAnim, rightAnim, router, titleAnim]);
+
+  const leftTranslateX = leftAnim.interpolate({ inputRange: [0, 1], outputRange: [-150, 0] });
+  const leftRotate = leftAnim.interpolate({ inputRange: [0, 1], outputRange: ["-12deg", "0deg"] });
+
+  const rightTranslateX = rightAnim.interpolate({ inputRange: [0, 1], outputRange: [150, 0] });
+  const rightRotate = rightAnim.interpolate({ inputRange: [0, 1], outputRange: ["12deg", "0deg"] });
+
+  const circleTranslateY = circleAnim.interpolate({ inputRange: [0, 1], outputRange: [-130, 0] });
+  const circleScale = circleAnim.interpolate({ inputRange: [0, 1], outputRange: [0.68, 1] });
+
+  const titleTranslateY = titleAnim.interpolate({ inputRange: [0, 1], outputRange: [22, 0] });
+
+  const navyColor = isDark ? "#23498C" : "#0F2B5B";
+  const curveColor = isDark ? "#2D5294" : "#262D40";
 
   return (
-    <View style={styles.container}>
-      <VideoView
-        player={player}
-        style={styles.video}
-        allowsFullscreen={false}
-        allowsPictureInPicture={false}
-      />
+    <Animated.View
+      style={[
+        styles.page,
+        { backgroundColor: colors.canvas, opacity: exitAnim },
+      ]}
+    >
+      <View style={styles.center}>
+        <View style={styles.logoStack}>
+          <Animated.View
+            style={[
+              styles.layer,
+              {
+                opacity: rightAnim,
+                transform: [{ translateX: rightTranslateX }, { rotate: rightRotate }],
+              },
+            ]}
+          >
+            <RightLeafLayer size={LOGO_SIZE} curveColor={curveColor} />
+          </Animated.View>
 
-      <TouchableOpacity style={styles.skipBtn} onPress={gotoHome}>
-        <Text style={styles.skipText}>Skip</Text>
-      </TouchableOpacity>
-    </View>
+          <Animated.View
+            style={[
+              styles.layer,
+              {
+                opacity: leftAnim,
+                transform: [{ translateX: leftTranslateX }, { rotate: leftRotate }],
+              },
+            ]}
+          >
+            <LeftLeafLayer size={LOGO_SIZE} navyColor={navyColor} />
+          </Animated.View>
+
+          <Animated.View
+            style={[
+              styles.layer,
+              {
+                opacity: circleAnim.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0, 1, 1] }),
+                transform: [{ translateY: circleTranslateY }, { scale: circleScale }],
+              },
+            ]}
+          >
+            <CenterCircleLayer size={LOGO_SIZE} />
+          </Animated.View>
+        </View>
+
+        <Animated.Text
+          style={[
+            styles.title,
+            {
+              color: colors.text,
+              opacity: titleAnim,
+              transform: [{ translateY: titleTranslateY }],
+            },
+          ]}
+        >
+          Wholesale &amp; Retail
+        </Animated.Text>
+      </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    width,
-    height,
-    backgroundColor: "#000",
+  page: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  video: {
-    width: "100%",
-    height: "100%",
+  center: {
+    alignItems: "center",
+    justifyContent: "center",
   },
-  skipBtn: {
+  logoStack: {
+    width: LOGO_SIZE,
+    height: LOGO_SIZE,
+  },
+  layer: {
     position: "absolute",
-    top: 40,
-    right: 20,
-    paddingVertical: 6,
-    paddingHorizontal: 16,
-    borderColor: "#fff",
-    borderWidth: 1,
-    borderRadius: 20,
+    top: 0,
+    left: 0,
+    width: LOGO_SIZE,
+    height: LOGO_SIZE,
   },
-  skipText: {
-    color: "#fff",
-    fontSize: 14,
+  title: {
+    marginTop: 22,
+    fontSize: 30,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+    textAlign: "center",
   },
 });

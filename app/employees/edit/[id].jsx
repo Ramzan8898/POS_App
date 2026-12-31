@@ -1,25 +1,33 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AppIcon from "../../../components/AppIcon";
 import Header from "../../../components/header";
+import InputField from "../../../components/input";
+import { LoadingState, PrimaryButton } from "../../../components/ui";
+import { API_ROOT } from "../../../lib/config.js";
+import { useAppTheme } from "../../../lib/theme";
 
-const BASE_URL = "http://192.168.1.17:8000/api";
+const BASE_URL = API_ROOT;
 
 export default function EditEmployee() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
+  const { colors, shadow } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -28,27 +36,24 @@ export default function EditEmployee() {
   const [salary, setSalary] = useState("");
   const [address, setAddress] = useState("");
 
-  const [photo, setPhoto] = useState(null); // NEW STATE
-  const [existingPhoto, setExistingPhoto] = useState(null); // OLD PHOTO URL
+  const [photo, setPhoto] = useState(null);
+  const [existingPhoto, setExistingPhoto] = useState(null);
 
-  const fetchEmployee = async () => {
+  const fetchEmployee = useCallback(async () => {
     try {
       const token = await AsyncStorage.getItem("token");
       const res = await fetch(`${BASE_URL}/employee/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-
       const data = await res.json();
       const employee = data.Employee;
 
-      setName(employee.name);
-      setPhone(employee.phone);
+      setName(employee.name || "");
+      setPhone(employee.phone || "");
       setSalary(String(employee.salary || ""));
       setAddress(employee.address || "");
       setExistingPhoto(
-        employee.photo
-          ? `${BASE_URL.replace("/api", "")}/storage/${employee.photo}`
-          : null
+        employee.photo ? `${BASE_URL.replace("/api", "")}/storage/${employee.photo}` : null
       );
     } catch (err) {
       console.log("Fetch Error:", err);
@@ -56,27 +61,21 @@ export default function EditEmployee() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     fetchEmployee();
-  }, []);
+  }, [fetchEmployee]);
 
-  // 📸 PICK PHOTO
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       quality: 0.7,
     });
-
-    if (!result.canceled) {
-      const picked = result.assets[0];
-      setPhoto(picked);
-    }
+    if (!result.canceled) setPhoto(result.assets[0]);
   };
 
-  // UPDATE EMPLOYEE
   const update = async () => {
     if (!name || !phone) return Alert.alert("Error", "Name & Phone required");
 
@@ -101,17 +100,12 @@ export default function EditEmployee() {
 
       const res = await fetch(`${BASE_URL}/employee/${id}`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
         body: form,
       });
 
       const data = await res.json();
-      console.log("UPDATE RESPONSE:", data);
-
       if (data.Message || data.message) {
-        // backend casing safe
         Alert.alert("Success", "Employee updated successfully!");
         router.back();
       }
@@ -125,101 +119,116 @@ export default function EditEmployee() {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1E57A6" />
-        <Text>Loading Employee...</Text>
+      <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
+        <Header title="Edit Employee" showBack />
+        <LoadingState label="Loading employee..." />
       </View>
     );
   }
 
   return (
-    <View style={styles.screen}>
-      <Header title="Edit Employee" />
-      <ScrollView style={{ padding: 20 }}>
-        {/* PHOTO PREVIEW */}
-        <View style={styles.photoBox}>
-          {photo ? (
-            <Image source={{ uri: photo.uri }} style={styles.photo} />
-          ) : existingPhoto ? (
-            <Image source={{ uri: existingPhoto }} style={styles.photo} />
-          ) : (
-            <Text>No Photo</Text>
-          )}
+    <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
+      <Header title="Edit Employee" showBack />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: Math.max(insets.bottom, 20) + 24 },
+          ]}
+        >
+          <View
+            style={[
+              styles.card,
+              shadow.sm,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Pressable onPress={pickImage} style={styles.photoBox}>
+              <View style={[styles.photoWrap, { borderColor: colors.goldBorder }]}>
+                <Image
+                  source={
+                    photo
+                      ? { uri: photo.uri }
+                      : existingPhoto
+                      ? { uri: existingPhoto }
+                      : require("../../../assets/images/placeholder.jpg")
+                  }
+                  style={styles.photo}
+                />
+              </View>
+              <View style={[styles.pickBadge, { backgroundColor: colors.primarySoft }]}>
+                <AppIcon name="image-plus" size={14} color={colors.primary} />
+                <Text style={[styles.pickText, { color: colors.primary }]}>Change photo</Text>
+              </View>
+            </Pressable>
 
-          <TouchableOpacity style={styles.photoBtn} onPress={pickImage}>
-            <Text style={{ color: "#fff" }}>Change Photo</Text>
-          </TouchableOpacity>
-        </View>
+            <InputField
+              label="Full Name"
+              value={name}
+              onChangeText={setName}
+              placeholder="Employee name"
+              iconLeft={<AppIcon name="user" size={18} color={colors.muted} />}
+            />
+            <InputField
+              label="Phone Number"
+              value={phone}
+              onChangeText={setPhone}
+              placeholder="03XX-XXXXXXX"
+              keyboardType="phone-pad"
+              iconLeft={<AppIcon name="phone" size={18} color={colors.muted} />}
+            />
+            <InputField
+              label="Monthly Salary"
+              value={salary}
+              onChangeText={setSalary}
+              placeholder="0"
+              keyboardType="numeric"
+              iconLeft={<AppIcon name="payments" size={18} color={colors.muted} />}
+            />
+            <InputField
+              label="Address"
+              value={address}
+              onChangeText={setAddress}
+              placeholder="Full address"
+              multiline
+              iconLeft={<AppIcon name="location" size={18} color={colors.muted} />}
+            />
 
-        {/* FORM FIELDS */}
-        <TextInput
-          style={styles.input}
-          value={name}
-          onChangeText={setName}
-          placeholder="Name"
-        />
-        <TextInput
-          style={styles.input}
-          value={phone}
-          onChangeText={setPhone}
-          placeholder="Phone"
-        />
-        <TextInput
-          style={styles.input}
-          value={salary}
-          onChangeText={setSalary}
-          placeholder="Salary"
-          keyboardType="numeric"
-        />
-        <TextInput
-          style={[styles.input, { height: 80 }]}
-          value={address}
-          onChangeText={setAddress}
-          placeholder="Address"
-          multiline
-        />
-
-        <TouchableOpacity style={styles.btn} onPress={update} disabled={saving}>
-          {saving ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.btnText}>Update Employee</Text>
-          )}
-        </TouchableOpacity>
-      </ScrollView>
+            <View style={{ paddingHorizontal: 20, marginTop: 8 }}>
+              <PrimaryButton
+                title={saving ? "Updating..." : "Update Employee"}
+                variant="gradient"
+                size="lg"
+                loading={saving}
+                onPress={update}
+              />
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#fff" },
-  center: { flex: 1, justifyContent: "center", alignItems: "center" },
-  title: {
-    fontSize: 26,
-    fontWeight: "700",
-    color: "#1E57A6",
-    marginBottom: 20,
-  },
-
-  photoBox: { alignItems: "center", marginBottom: 20 },
-  photo: { width: 120, height: 120, borderRadius: 60, marginBottom: 10 },
-
-  photoBtn: { backgroundColor: "#1E57A6", padding: 10, borderRadius: 8 },
-
-  input: {
-    borderWidth: 1,
-    borderColor: "#ddd",
-    borderRadius: 10,
-    padding: 12,
-    marginBottom: 12,
-    fontSize: 16,
-  },
-  btn: {
-    backgroundColor: "#F48424",
-    padding: 14,
-    borderRadius: 10,
+  screen: { flex: 1 },
+  content: { padding: 16 },
+  card: { borderRadius: 22, borderWidth: 1, paddingVertical: 20 },
+  photoBox: { alignItems: "center", marginBottom: 18 },
+  photoWrap: { width: 100, height: 100, borderRadius: 30, borderWidth: 2, overflow: "hidden" },
+  photo: { width: "100%", height: "100%" },
+  pickBadge: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
     marginTop: 10,
   },
-  btnText: { color: "#fff", fontSize: 16, fontWeight: "bold" },
+  pickText: { fontSize: 12, fontWeight: "700" },
 });

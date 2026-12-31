@@ -1,184 +1,164 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { formatCurrency, useAppTheme } from "../lib/theme";
+import AppIcon from "./AppIcon";
+import { Avatar, EmptyState, IconButton, StatusBadge } from "./ui";
 
 export default function UserTable({
   data = [],
   showSalary = true,
   showShopName = true,
   showType = false,
-  showRole = false, // ⭐ NEW PROP
+  showRole = false,
   onView,
   onEdit,
   onDelete,
+  emptyTitle = "No records yet",
+  emptyMessage = "Tap the button below to add your first entry.",
+  contentContainerStyle,
 }) {
-  const BASE_URL = "http://192.168.1.17:8000";
+  const { colors, shadow } = useAppTheme();
+
+  if (!data || data.length === 0) {
+    return (
+      <EmptyState
+        icon="account-multiple-outline"
+        title={emptyTitle}
+        message={emptyMessage}
+      />
+    );
+  }
 
   return (
-    <View style={styles.container}>
-      {/* HEADER */}
-      <View style={styles.headerRow}>
-        <Text style={[styles.headerCell, { flex: 0.6 }]}>#</Text>
-        <Text style={[styles.headerCell, { flex: 2 }]}>User</Text>
+    <FlatList
+      data={data}
+      keyExtractor={(item, index) => (item.id != null ? String(item.id) : String(index))}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={[styles.listContent, contentContainerStyle]}
+      renderItem={({ item }) => {
+        const badges = [];
+        if (showSalary && item.salary != null && item.salary !== "") {
+          badges.push({ label: formatCurrency(item.salary), tone: "success", icon: "wallet" });
+        }
+        if (showShopName && (item.shopname || item.shopName)) {
+          badges.push({ label: item.shopname || item.shopName, tone: "primary", icon: "shop" });
+        }
+        if (showType && item.type) {
+          badges.push({ label: item.type, tone: "info", icon: "category" });
+        }
+        if (showRole && item.role) {
+          badges.push({ label: String(item.role).toUpperCase(), tone: "gold", icon: "shield" });
+        }
 
-        {showSalary && (
-          <Text style={[styles.headerCell, { flex: 1 }]}>Salary</Text>
-        )}
+        return (
+          <Pressable
+            onPress={() => onView?.(item)}
+            style={({ pressed }) => [
+              styles.card,
+              shadow.sm,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+              },
+              pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] },
+            ]}
+          >
+            <Avatar uri={item.photo} name={item.name} size={50} rounded={16} ring />
 
-        {showShopName && (
-          <Text style={[styles.headerCell, { flex: 1 }]}>Shop</Text>
-        )}
-
-        {showType && <Text style={[styles.headerCell, { flex: 1 }]}>Type</Text>}
-
-        {showRole && <Text style={[styles.headerCell, { flex: 1 }]}>Role</Text>}
-
-        <Text style={[styles.headerCell, { flex: 1 }]}>Actions</Text>
-      </View>
-
-      {/* ROWS */}
-      {data.map((user, index) => (
-        <View key={index} style={styles.row}>
-          {/* SERIAL */}
-          <Text style={[styles.cell, { flex: 0.6 }]}>{index + 1}</Text>
-
-          {/* USER DETAILS */}
-          <View style={[styles.userColumn, { flex: 2 }]}>
-            <Image
-              source={
-                user.photo
-                  ? { uri: `http://192.168.1.17:8000/storage/${user.photo}` }
-                  : require("../assets/images/placeholder.jpg")
-              }
-              style={styles.profile}
-            />
-            <View>
-              <Text style={styles.userName} numberOfLines={1}>
-                {user.name}
+            <View style={styles.body}>
+              <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>
+                {item.name || "Unnamed"}
               </Text>
-              <Text style={styles.userPhone}>{user.phone}</Text>
+              <View style={styles.phoneRow}>
+                <AppIcon name="phone" size={12} color={colors.muted} />
+                <Text numberOfLines={1} style={[styles.phone, { color: colors.textSecondary }]}>
+                  {item.phone || item.email || "No contact"}
+                </Text>
+              </View>
+
+              {badges.length > 0 && (
+                <View style={styles.badgesRow}>
+                  {badges.map((b, i) => (
+                    <StatusBadge
+                      key={i}
+                      label={b.label}
+                      tone={b.tone}
+                      icon={b.icon}
+                      compact
+                    />
+                  ))}
+                </View>
+              )}
             </View>
-          </View>
 
-          {/* SALARY */}
-          {showSalary && (
-            <Text style={[styles.cell, { flex: 1 }]}>
-              {user.salary ? +user.salary : "-"}
-            </Text>
-          )}
-
-          {/* SHOP NAME */}
-          {showShopName && (
-            <Text style={[styles.cell, { flex: 1 }]}>
-              {user.shopName || "-"}
-            </Text>
-          )}
-
-          {/* SUPPLIER TYPE */}
-          {showType && (
-            <Text style={[styles.cell, { flex: 1 }]}>{user.type || "-"}</Text>
-          )}
-
-          {/* ROLE BADGE */}
-          {showRole && (
-            <View
-              style={[styles.roleBadge, { flex: 0.7, alignSelf: "center" }]}
-            >
-              <Text style={styles.roleText}>{user.role || "N/A"}</Text>
+            <View style={styles.actions}>
+              {onEdit && (
+                <IconButton
+                  icon="pencil"
+                  tone="primary"
+                  size={34}
+                  iconSize={15}
+                  onPress={() => onEdit(item)}
+                />
+              )}
+              {onDelete && (
+                <IconButton
+                  icon="delete"
+                  tone="danger"
+                  size={34}
+                  iconSize={15}
+                  onPress={() => onDelete(item)}
+                />
+              )}
             </View>
-          )}
-
-          {/* ACTION BUTTONS */}
-          <View style={[styles.actions, { flex: 1 }]}>
-            <TouchableOpacity onPress={() => onView?.(user)}>
-              <MaterialIcons name="visibility" size={18} color="#F48424" />
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={() => onEdit?.(user)}>
-              <MaterialIcons name="edit" size={18} color="#F48424" />
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={() => onDelete?.(user)}>
-              <MaterialIcons name="delete" size={18} color="#F48424" />
-            </TouchableOpacity>
-          </View>
-        </View>
-      ))}
-    </View>
+          </Pressable>
+        );
+      }}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginTop: 10,
-    marginHorizontal: 10,
-    backgroundColor: "#fff",
-    borderRadius: 8,
-    overflow: "hidden",
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 120,
+    gap: 10,
+  },
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 13,
+    borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
   },
-  headerRow: {
-    flexDirection: "row",
-    backgroundColor: "#19529C",
-    paddingVertical: 10,
-    paddingHorizontal: 10,
+  body: {
+    flex: 1,
+    gap: 3,
   },
-  headerCell: {
-    color: "#fff",
-    fontSize: 14,
+  name: {
+    fontSize: 15,
     fontWeight: "700",
-    textAlign: "center",
+    letterSpacing: -0.2,
   },
-  row: {
-    flexDirection: "row",
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#E8EAF0",
-    alignItems: "center",
-    minHeight: 70,
-  },
-  cell: {
-    fontSize: 14,
-    color: "#333",
-    textAlign: "center",
-  },
-  userColumn: {
+  phoneRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 5,
   },
-  profile: {
-    width: 45,
-    height: 45,
-    borderRadius: 8,
+  phone: {
+    fontSize: 12.5,
+    fontWeight: "500",
   },
-  userName: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#1E57A6",
-  },
-  userPhone: {
-    fontSize: 12,
-    color: "#666",
-    marginTop: 2,
-  },
-  roleBadge: {
-    paddingVertical: 4,
-    borderRadius: 16,
-    backgroundColor: "#1E57A6",
-    alignItems: "center",
-  },
-  roleText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 12,
-    textAlign: "center",
+  badgesRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 5,
   },
   actions: {
     flexDirection: "row",
-    justifyContent: "flex-end",
+    gap: 7,
     alignItems: "center",
-    gap: 3,
   },
 });

@@ -1,64 +1,65 @@
-// File: app/receipt.tsx  (ya jahan bhi hai)
-
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as FileSystem from "expo-file-system";
-import * as MediaLibrary from "expo-media-library";
+import * as FileSystem from "expo-file-system/legacy";
+import * as MediaLibrary from "expo-media-library/legacy";
 import * as Print from "expo-print";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ViewShot from "react-native-view-shot";
+import BrandEmblem from "../../components/BrandEmblem";
 import Header from "../../components/header";
+import { PrimaryButton, StatusBadge } from "../../components/ui";
+import { API_ORIGIN, API_ROOT } from "../../lib/config.js";
+import { formatCurrency, useAppTheme } from "../../lib/theme";
 
 export default function Receipt() {
   const params = useLocalSearchParams();
   const router = useRouter();
   const shotRef = useRef(null);
+  const { colors, shadow } = useAppTheme();
+  const insets = useSafeAreaInsets();
 
-  const cart = JSON.parse(params.cart || "[]");
+  const cart = (() => {
+    try {
+      return JSON.parse(params.cart || "[]");
+    } catch {
+      return [];
+    }
+  })();
+
   const subtotal = Number(params.subtotal || 0);
   const tax = Number(params.tax || 0);
   const discount = Number(params.discount || 0);
   const total = Number(params.total || 0);
   const paid = Number(params.paid || 0);
   const due = Number(params.due || 0);
-  const balance = Number(params.customer_balance || 0);
+  const isComplete = String(params.status || "").toLowerCase() === "complete" || due <= 0;
 
   const [company, setCompany] = useState(null);
 
-  const fetchCompany = async () => {
-    try {
-      const token = await AsyncStorage.getItem("token");
-      const res = await fetch("http://192.168.1.17:8000/api/company", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = await res.json();
-      const c =
-        json.company ||
-        json.Company ||
-        json.data ||
-        (Array.isArray(json) ? json[0] : null);
-      if (c) setCompany(c);
-    } catch (e) {
-      console.log("COMPANY FETCH ERROR:", e);
-    }
-  };
-
   useEffect(() => {
+    const fetchCompany = async () => {
+      try {
+        const token = await AsyncStorage.getItem("token");
+        const res = await fetch(`${API_ROOT}/company`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const json = await res.json();
+        const c =
+          json.company ||
+          json.Company ||
+          json.data ||
+          (Array.isArray(json) ? json[0] : null);
+        if (c) setCompany(c);
+      } catch (e) {
+        console.log("COMPANY FETCH ERROR:", e);
+      }
+    };
     fetchCompany();
   }, []);
 
-  // 1. FULL SCREENSHOT (PNG) - Works even if receipt is very long
   const saveAsImage = async () => {
     try {
       const { status } = await MediaLibrary.requestPermissionsAsync();
@@ -82,110 +83,71 @@ export default function Receipt() {
     }
   };
 
-  // 2. GENERATE PROFESSIONAL PDF (Best for WhatsApp/Share)
   const generatePDF = async () => {
     try {
       const itemsRows = cart
         .map(
           (item) => `
           <tr>
-            <td style="padding:8px; border-bottom:1px solid #ddd;">
+            <td style="padding:10px 8px; border-bottom:1px solid #E2E8F0;">
               ${item.product?.product_name || item.name || "Item"}
             </td>
-            <td style="padding:8px; text-align:center; border-bottom:1px solid #ddd;">
+            <td style="padding:10px 8px; text-align:center; border-bottom:1px solid #E2E8F0;">
               ${item.qty || item.quantity || 1}
             </td>
-            <td style="padding:8px; text-align:right; border-bottom:1px solid #ddd; font-weight:600;">
-               ${
-                 (item.qty || item.quantity || 1) *
-                 (item.product?.selling_price || item.price || 0)
-               }
+            <td style="padding:10px 8px; text-align:right; border-bottom:1px solid #E2E8F0; font-weight:700;">
+              Rs ${(item.qty || item.quantity || 1) * (item.product?.selling_price || item.price || 0)}
             </td>
-          </tr>
-        `
+          </tr>`
         )
         .join("");
 
       const html = `
         <html>
           <head>
-        <style>
-          body { font-family: Arial, sans-serif; padding: 30px 20px; background:white; color:#000; }
-          .center { text-align:center; }
-          .logo { width:110px; height:110px; object-fit:contain; margin-bottom:10px; }
-          h1 { color:#1E57A6; margin:10px 0; font-size:24px; }
-          h2 { color:#1E57A6; margin:20px 0 10px; }
-          table { width:100%; border-collapse:collapse; margin:20px 0; }
-          th { background:#1E57A6; color:white; padding:12px; text-align:left; }
-          td { padding:10px; }
-          .total { font-size:22px; font-weight:bold; color:#1E57A6; }
-          .footer { text-align:center; margin-top:40px; color:#666; font-size:14px; }
-        </style>
+            <style>
+              body { font-family: Arial, sans-serif; padding: 30px 24px; background: white; color: #0E1A30; }
+              .center { text-align: center; }
+              .logo { width: 90px; height: 90px; object-fit: contain; margin-bottom: 10px; }
+              h1 { color: #0F2B5B; margin: 8px 0 4px; font-size: 24px; }
+              .meta { margin: 20px 0; padding: 14px; background: #F4F6FA; border-radius: 10px; }
+              table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+              th { background: #0F2B5B; color: white; padding: 12px 10px; text-align: left; }
+              .total-bar { display: flex; justify-content: space-between; padding: 14px 0; margin-top: 12px; border-top: 3px solid #0F2B5B; font-size: 20px; font-weight: 800; color: #0F2B5B; }
+              .row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; }
+              .footer { text-align: center; margin-top: 36px; color: #64748B; font-size: 13px; }
+            </style>
           </head>
           <body>
-        <div class="center">
-          ${
-            company?.logo
-              ? `<img src="http://192.168.1.17:8000/storage/${company.logo}" class="logo" />`
-              : ""
-          }
-          <h1>${company?.name || "Your Store"}</h1>
-          <p>${company?.address || ""}<br>Phone: ${company?.phone || ""}</p>
-        </div>
-
-        <p><strong>Invoice No:</strong> #${params.invoice || "N/A"}</p>
-        <p><strong>Customer:</strong> ${params.customer || "Walk-in"}</p>
-        <p><strong>Date:</strong> ${
-          params.date || new Date().toLocaleDateString()
-        }</p>
-
-        <table>
-          <thead>
-            <tr>
-          <th>Item</th>
-          <th style="text-align:center;">Qty</th>
-          <th style="text-align:right;">Amount</th>
-            </tr>
-          </thead>
-          <tbody>${itemsRows}</tbody>
-        </table>
-
-        <div style="margin-top:20px;">
-          <div style="display:flex; justify-content:space-between; padding:5px 0;">
-            <span>Subtotal</span><span> ${subtotal}</span>
-          </div>
-          <div style="display:flex; justify-content:space-between; padding:5px 0;">
-            <span>Tax</span><span> ${tax}</span>
-          </div>
-          <div style="display:flex; justify-content:space-between; padding:5px 0;">
-            <span>Discount</span><span>-  ${discount}</span>
-          </div>
-          <div style="display:flex; justify-content:space-between; padding:5px 0;">
-            <span>Paid</span><span> ${paid}</span>
-          </div>
-          <div style="display:flex; justify-content:space-between; padding:5px 0;">
-            <span>Due</span><span> ${due}</span>
-          </div>
-          <div style="display:flex; justify-content:space-between; padding:5px 0;">
-            <span>Balance</span><span> ${params.balance || "Walk-in"}
-          </span>
-          </div>
-          <div style="display:flex; justify-content:space-between; padding:10px 0; margin-top:10px; border-top:3px solid #1E57A6; font-size:20px;">
-            <span class="total">TOTAL</span>
-            <span class="total">Rs ${total}</span>
-          </div>
-        </div>
-
-        <div class="footer">
-          <p>Thank you for shopping with us!</p>
-        </div>
+            <div class="center">
+              ${company?.logo ? `<img src="${API_ORIGIN}/storage/${company.logo}" class="logo" />` : ""}
+              <h1>${company?.name || "Geo Medical Store"}</h1>
+              <p>${company?.address || ""}<br>Phone: ${company?.phone || ""}</p>
+            </div>
+            <div class="meta">
+              <div class="row"><span><strong>Invoice No:</strong></span><span>#${params.invoice || "N/A"}</span></div>
+              <div class="row"><span><strong>Customer:</strong></span><span>${params.customer || "Walk-in"}</span></div>
+              <div class="row"><span><strong>Date:</strong></span><span>${params.date || new Date().toLocaleDateString()}</span></div>
+            </div>
+            <table>
+              <thead>
+                <tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Amount</th></tr>
+              </thead>
+              <tbody>${itemsRows}</tbody>
+            </table>
+            <div class="row"><span>Subtotal</span><span>Rs ${subtotal}</span></div>
+            <div class="row"><span>Tax</span><span>Rs ${tax}</span></div>
+            <div class="row"><span>Discount</span><span>- Rs ${discount}</span></div>
+            <div class="row"><span>Paid</span><span>Rs ${paid}</span></div>
+            <div class="row"><span>Due</span><span>Rs ${due}</span></div>
+            <div class="row"><span>Previous Balance</span><span>Rs ${params.balance || 0}</span></div>
+            <div class="total-bar"><span>TOTAL</span><span>Rs ${total}</span></div>
+            <div class="footer"><p>Thank you for shopping with us!</p></div>
           </body>
-        </html>
-      `;
+        </html>`;
 
       const { uri } = await Print.printToFileAsync({ html });
       await Sharing.shareAsync(uri);
-      Alert.alert("PDF Ready", "Professional invoice generated!");
     } catch (err) {
       console.log("PDF Error:", err);
       Alert.alert("Error", "Failed to generate PDF");
@@ -193,228 +155,253 @@ export default function Receipt() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#f9f9f9" }}>
-      <Header title="Receipt" />
+    <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
+      <Header
+        title="Receipt"
+        subtitle={params.invoice ? `Invoice #${params.invoice}` : "Sale invoice"}
+        showBack
+      />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
-        {/* FULL RECEIPT FOR SCREENSHOT */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: 18,
+          paddingTop: 14,
+          paddingBottom: Math.max(insets.bottom, 20) + 24,
+        }}
+      >
         <ViewShot
           ref={shotRef}
           options={{ format: "png", quality: 1, result: "tmpfile" }}
         >
-          <View style={styles.receiptBox}>
-            {/* Company Info */}
-            {company && (
-              <View style={{ alignItems: "center", marginBottom: 20 }}>
-                {company.logo && (
-                  <Image
-                    source={{
-                      uri: `http://192.168.1.17:8000/storage/${company.logo}`,
-                    }}
-                    style={{ width: 90, height: 90, resizeMode: "contain" }}
-                  />
-                )}
-                <Text style={styles.companyName}>{company.name}</Text>
+          {/* Receipt is always crisp white paper for printing/sharing */}
+          <View style={[styles.receiptBox, shadow.md]}>
+            <View style={styles.topAccentBar} />
+
+            <View style={styles.brandBlock}>
+              {company?.logo ? (
+                <Image
+                  source={{ uri: `${API_ORIGIN}/storage/${company.logo}` }}
+                  style={styles.companyLogo}
+                />
+              ) : (
+                <View style={styles.emblemFallback}>
+                  <BrandEmblem size={42} />
+                </View>
+              )}
+              <Text style={styles.companyName}>
+                {company?.name || "Geo Medical Store"}
+              </Text>
+              {company?.address ? (
                 <Text style={styles.companyInfo}>{company.address}</Text>
+              ) : null}
+              {company?.phone ? (
                 <Text style={styles.companyInfo}>Phone: {company.phone}</Text>
-              </View>
-            )}
+              ) : null}
 
-            <View style={styles.infoRow}>
-              <Text style={styles.label}>Invoice No</Text>
-              <Text style={styles.value}>#{params.invoice}</Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.label}>Customer</Text>
-              <Text style={styles.value}>{params.customer}</Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.label}>Date</Text>
-              <Text style={styles.value}>{params.date}</Text>
+              <StatusBadge
+                label={isComplete ? "PAID" : "PENDING"}
+                tone={isComplete ? "success" : "warning"}
+                style={{ marginTop: 10 }}
+              />
             </View>
 
-            {/* Items Table */}
+            <View style={styles.metaCard}>
+              <MetaRow label="Invoice No" value={`#${params.invoice || "N/A"}`} />
+              <MetaRow label="Customer" value={params.customer || "Walk-in Customer"} />
+              <MetaRow label="Date" value={params.date || new Date().toISOString().slice(0, 10)} />
+            </View>
+
             <View style={styles.tableHead}>
-              <Text style={[styles.col1, styles.tableTxt]}>Item</Text>
-              <Text style={[styles.col2, styles.tableTxt]}>Qty</Text>
-              <Text style={[styles.col3, styles.tableTxt]}>Amount</Text>
+              <Text style={[styles.col1, styles.tableHeadTxt]}>ITEM</Text>
+              <Text style={[styles.col2, styles.tableHeadTxt]}>QTY</Text>
+              <Text style={[styles.col3, styles.tableHeadTxt]}>AMOUNT</Text>
             </View>
 
-            {cart.map((item, i) => (
-              <View key={i} style={styles.tableRow}>
-                <Text style={styles.col1}>
-                  {item.product?.product_name || item.name}
-                </Text>
-                <Text style={styles.col2}>{item.qty || item.quantity}</Text>
-                <Text style={styles.col3}>
-                  {(item.qty || item.quantity) *
-                    (item.product?.selling_price || item.price)}
-                </Text>
-              </View>
-            ))}
+            {cart.map((item, i) => {
+              const qty = item.qty || item.quantity || 1;
+              const price = item.product?.selling_price || item.price || 0;
+              return (
+                <View
+                  key={i}
+                  style={[
+                    styles.tableRow,
+                    i < cart.length - 1 && {
+                      borderBottomWidth: 1,
+                      borderBottomColor: "#EEF2F7",
+                    },
+                  ]}
+                >
+                  <Text numberOfLines={2} style={[styles.col1, styles.itemName]}>
+                    {item.product?.product_name || item.name || "Item"}
+                  </Text>
+                  <Text style={[styles.col2, styles.itemQty]}>×{qty}</Text>
+                  <Text style={[styles.col3, styles.itemAmt]}>
+                    {formatCurrency(qty * price)}
+                  </Text>
+                </View>
+              );
+            })}
 
-            <View style={styles.line} />
+            <View style={styles.dashedLine} />
 
-            <View style={styles.row}>
-              <Text>Subtotal</Text>
-              <Text style={styles.bold}> {subtotal}</Text>
-            </View>
-            <View style={styles.row}>
-              <Text>Tax</Text>
-              <Text> {tax}</Text>
-            </View>
-            <View style={styles.row}>
-              <Text>Discount</Text>
-              <Text> {discount}</Text>
-            </View>
-            <View style={styles.row}>
-              <Text>Paid</Text>
-              <Text>Rs {params.paid}</Text>
-            </View>
-            <View style={styles.row}>
-              <Text>Due</Text>
-              <Text>{params.due}</Text>
-            </View>
-
-            <View style={styles.row}>
-              <Text>Balance</Text>
-              <Text>{params.balance}</Text>
-            </View>
+            <AmountRow label="Subtotal" value={formatCurrency(subtotal)} />
+            <AmountRow label="Tax" value={formatCurrency(tax)} />
+            <AmountRow label="Discount" value={`- ${formatCurrency(discount)}`} />
+            <AmountRow label="Paid" value={formatCurrency(paid)} color="#14804A" />
+            <AmountRow label="Due" value={formatCurrency(due)} color={due > 0 ? "#C93B3B" : "#47536B"} />
+            <AmountRow label="Prev. Balance" value={formatCurrency(params.balance || 0)} />
 
             <View style={styles.totalRow}>
-              <Text style={styles.totalTxt}>TOTAL</Text>
-              <Text style={styles.totalTxt}>Rs {total}</Text>
+              <Text style={styles.totalLabel}>TOTAL</Text>
+              <Text style={styles.totalValue}>{formatCurrency(total)}</Text>
             </View>
 
-            <Text style={styles.footer}>Thank you for shopping!</Text>
+            <View style={styles.footerBox}>
+              <Text style={styles.footerTitle}>Thank you for your business!</Text>
+              <Text style={styles.footerSub}>Geo Medical Store · Official Invoice</Text>
+            </View>
           </View>
         </ViewShot>
 
-        {/* ACTION BUTTONS */}
-        <View style={{ padding: 20 }}>
-          {/* <TouchableOpacity style={styles.btnOrange} onPress={saveAsImage}>
-            <MaterialCommunityIcons name="image-plus" size={26} color="#fff" />
-            <Text style={styles.btnTxt}>Save as Image</Text>
-          </TouchableOpacity> */}
-
-          <TouchableOpacity style={styles.btnRed} onPress={generatePDF}>
-            <Text style={styles.btnTxt}>Download</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={styles.btnBlue}
-          >
-            <MaterialCommunityIcons name="arrow-left" size={26} color="#fff" />
-            <Text style={styles.btnTxt}>Back</Text>
-          </TouchableOpacity>
+        <View style={styles.actions}>
+          <PrimaryButton
+            title="Share / Download PDF"
+            icon="download"
+            variant="gradient"
+            size="lg"
+            onPress={generatePDF}
+          />
+          <View style={styles.actionRow}>
+            <PrimaryButton
+              title="Save Image"
+              icon="image-plus"
+              variant="secondary"
+              onPress={saveAsImage}
+              style={{ flex: 1 }}
+            />
+            <PrimaryButton
+              title="Back"
+              icon="arrow-left"
+              variant="outline"
+              onPress={() => router.back()}
+              style={{ flex: 0.7 }}
+            />
+          </View>
         </View>
       </ScrollView>
     </View>
   );
 }
 
-// STYLES
+function MetaRow({ label, value }) {
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.value}>{value}</Text>
+    </View>
+  );
+}
+
+function AmountRow({ label, value, color }) {
+  return (
+    <View style={styles.amountRow}>
+      <Text style={styles.amountLabel}>{label}</Text>
+      <Text style={[styles.amountVal, color && { color }]}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   receiptBox: {
-    backgroundColor: "#fff",
-    margin: 20,
-    padding: 25,
-    borderRadius: 16,
-    elevation: 10,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 22,
+    overflow: "hidden",
+    paddingBottom: 22,
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
   },
-  companyName: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: "#1E57A6",
-    textAlign: "center",
-  },
-  companyInfo: {
-    textAlign: "center",
-    color: "#555",
-    fontSize: 13,
-    marginTop: 4,
-  },
-  invoiceTitle: {
-    fontSize: 22,
-    fontWeight: "700",
-    textAlign: "center",
-    marginVertical: 20,
-    color: "#1E57A6",
-  },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  topAccentBar: { height: 6, backgroundColor: "#0F2B5B" },
+  brandBlock: { alignItems: "center", paddingTop: 22, paddingHorizontal: 20, paddingBottom: 16 },
+  companyLogo: { width: 76, height: 76, resizeMode: "contain", marginBottom: 8 },
+  emblemFallback: {
+    width: 62,
+    height: 62,
+    borderRadius: 18,
+    backgroundColor: "#FDF6E3",
+    borderWidth: 1,
+    borderColor: "rgba(205,160,77,0.34)",
+    alignItems: "center",
+    justifyContent: "center",
     marginBottom: 10,
   },
-  label: { color: "#666", fontSize: 15 },
-  value: { fontWeight: "600", color: "#222" },
+  companyName: { fontSize: 20, fontWeight: "800", color: "#0F2B5B", textAlign: "center" },
+  companyInfo: { textAlign: "center", color: "#64748B", fontSize: 12, marginTop: 3 },
+  metaCard: {
+    marginHorizontal: 18,
+    padding: 13,
+    borderRadius: 14,
+    backgroundColor: "#F4F6FA",
+    gap: 7,
+    marginBottom: 18,
+  },
+  infoRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  label: { color: "#64748B", fontSize: 12.5, fontWeight: "600" },
+  value: { fontWeight: "700", color: "#0E1A30", fontSize: 13 },
   tableHead: {
     flexDirection: "row",
-    marginTop: 20,
-    paddingBottom: 10,
-    borderBottomWidth: 2,
-    borderColor: "#1E57A6",
+    marginHorizontal: 18,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: "#0F2B5B",
   },
-  tableTxt: { fontWeight: "700", color: "#1E57A6" },
-  tableRow: { flexDirection: "row", paddingVertical: 8 },
-  col1: { flex: 2, fontSize: 15 },
-  col2: { flex: 1, textAlign: "center" },
-  col3: { flex: 1, textAlign: "right", fontWeight: "700" },
-  line: {
-    marginVertical: 15,
-    borderTopWidth: 2,
-    borderColor: "#1E57A6",
+  tableHeadTxt: { fontSize: 10, fontWeight: "800", color: "#FFFFFF", letterSpacing: 1 },
+  tableRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 11,
+    marginHorizontal: 20,
+  },
+  col1: { flex: 2.2 },
+  col2: { flex: 0.7, textAlign: "center" },
+  col3: { flex: 1.2, textAlign: "right" },
+  itemName: { fontSize: 13.5, fontWeight: "600", color: "#0E1A30" },
+  itemQty: { fontSize: 12.5, fontWeight: "700", color: "#64748B" },
+  itemAmt: { fontSize: 13.5, fontWeight: "700", color: "#0E1A30", fontVariant: ["tabular-nums"] },
+  dashedLine: {
+    marginVertical: 14,
+    marginHorizontal: 18,
+    borderTopWidth: 1.5,
+    borderColor: "#CBD5E1",
     borderStyle: "dashed",
   },
-  row: {
+  amountRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginVertical: 6,
+    paddingHorizontal: 20,
+    paddingVertical: 4,
   },
-  bold: { fontWeight: "700" },
+  amountLabel: { fontSize: 13, color: "#47536B", fontWeight: "500" },
+  amountVal: { fontSize: 13.5, fontWeight: "700", color: "#0E1A30", fontVariant: ["tabular-nums"] },
   totalRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 15,
-    paddingTop: 15,
-    borderTopWidth: 4,
-    borderColor: "#1E57A6",
-  },
-  totalTxt: { fontSize: 22, fontWeight: "800", color: "#1E57A6" },
-  footer: { textAlign: "center", marginTop: 30, color: "#777", fontSize: 15 },
-
-  btnOrange: {
-    backgroundColor: "#F48424",
-    padding: 16,
-    borderRadius: 12,
-    flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
-    gap: 12,
-    marginBottom: 12,
+    marginHorizontal: 18,
+    marginTop: 14,
+    paddingTop: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: "#EBF0F9",
   },
-  btnRed: {
-    backgroundColor: "#F48424",
-    padding: 16,
-    borderRadius: 12,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 12,
-    marginBottom: 12,
-  },
-  btnBlue: {
-    backgroundColor: "#1E57A6",
-    padding: 16,
-    borderRadius: 12,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: 12,
-  },
-  btnTxt: { color: "#fff", fontSize: 17, fontWeight: "700" },
+  totalLabel: { fontSize: 13, fontWeight: "800", color: "#0F2B5B", letterSpacing: 1 },
+  totalValue: { fontSize: 22, fontWeight: "800", color: "#0F2B5B", fontVariant: ["tabular-nums"] },
+  footerBox: { alignItems: "center", marginTop: 20, paddingHorizontal: 20 },
+  footerTitle: { fontSize: 13, fontWeight: "700", color: "#0F2B5B" },
+  footerSub: { fontSize: 11, color: "#94A3B8", marginTop: 3 },
+  actions: { marginTop: 18, gap: 10 },
+  actionRow: { flexDirection: "row", gap: 10 },
 });

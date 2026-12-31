@@ -1,30 +1,38 @@
-import Entypo from "@expo/vector-icons/Entypo";
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { cloudList, saveCloudParty } from "../../../lib/cloud-data";
+import { firebaseConfigured } from "../../../lib/firebase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-    Alert,
-    Animated,
-    Image,
-    Pressable,
-    StyleSheet,
-    Text,
-    View,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AppIcon from "../../../components/AppIcon";
 import Header from "../../../components/header";
 import InputField from "../../../components/input";
+import { LoadingState, PrimaryButton } from "../../../components/ui";
+import { API_ROOT } from "../../../lib/config.js";
+import { useAppTheme } from "../../../lib/theme";
 
-const BASE_URL = "http://192.168.1.17:8000/api";
+const BASE_URL = API_ROOT;
 
 export default function EditSupplier() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
-
-  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const { colors, shadow } = useAppTheme();
+  const insets = useSafeAreaInsets();
 
   const [image, setImage] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const [name, setName] = useState("");
@@ -32,39 +40,44 @@ export default function EditSupplier() {
   const [type, setType] = useState("");
   const [address, setAddress] = useState("");
 
-  const fetchSupplier = async () => {
+  const fetchSupplier = useCallback(async () => {
     try {
+      if (firebaseConfigured) {
+        const row = (await cloudList("suppliers")).find(p => String(p.id) === String(id));
+        if (!row) throw new Error("Record not found.");
+        setName(row.name || "");
+        setPhone(row.phone || "");
+        setAddress(row.address || "");
+        return;
+      }
       const token = await AsyncStorage.getItem("token");
       const res = await fetch(`${BASE_URL}/supplier/edit/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-
       const data = await res.json();
-      console.log("EDIT SUPPLIER RESPONSE =>", data);
 
       if (data.Supplier) {
         const s = data.Supplier;
-
-        setName(s.name);
-        setPhone(s.phone);
+        setName(s.name || "");
+        setPhone(s.phone || "");
         setType(s.type ?? "");
         setAddress(s.address ?? "");
 
         if (s.photo) {
-          setImage({
-            uri: `${BASE_URL.replace("/api", "")}/storage/${s.photo}`,
-          });
+          setImage({ uri: `${BASE_URL.replace("/api", "")}/storage/${s.photo}` });
         }
       }
     } catch (e) {
       console.log("FETCH EDIT ERROR:", e);
       Alert.alert("Error", "Unable to load supplier data");
+    } finally {
+      setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     fetchSupplier();
-  }, []);
+  }, [fetchSupplier]);
 
   const pickImage = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -72,34 +85,22 @@ export default function EditSupplier() {
       allowsEditing: true,
       quality: 0.7,
     });
-
     if (!res.canceled) setImage(res.assets[0]);
   };
 
-  const animate = () => {
-    Animated.sequence([
-      Animated.timing(scaleAnim, {
-        toValue: 0.9,
-        duration: 120,
-        useNativeDriver: true,
-      }),
-      Animated.timing(scaleAnim, {
-        toValue: 1,
-        duration: 120,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
-
   const handleUpdate = async () => {
-    animate();
-
     if (!name || !phone) {
       return Alert.alert("Required", "Name & Phone are required!");
     }
 
     try {
       setSaving(true);
+      if (firebaseConfigured) {
+        await saveCloudParty({ name, phone, address }, "supplier", id);
+        Alert.alert("Updated", "Supplier updated successfully.");
+        router.back();
+        return;
+      }
       const token = await AsyncStorage.getItem("token");
 
       const form = new FormData();
@@ -128,115 +129,126 @@ export default function EditSupplier() {
       });
 
       const data = await res.json();
-
       if (data.Message === "Success") {
         Alert.alert("Updated", "Supplier updated successfully!");
         router.back();
       }
-    } catch (e) {
+    } catch {
       Alert.alert("Error", "Update failed!");
-    } finally { 
+    } finally {
       setSaving(false);
     }
   };
 
-  return (
-    <View style={styles.container}>
-      <View>
-        <Header title="Edit Supplier" />
-
-        <View style={styles.imageRow}>
-          <Image
-            source={
-              image
-                ? { uri: image.uri }
-                : require("../../../assets/images/placeholder.jpg")
-            }
-            style={styles.profile}
-          />
-          <Pressable style={styles.browseBtn} onPress={pickImage}>
-            <Text style={styles.browseText}>Change Image</Text>
-          </Pressable>
-        </View>
-
-        <InputField
-          placeholder="Name"
-          value={name}
-          onChangeText={setName}
-          iconLeft={<Entypo name="user" size={20} color="#19529C" />}
-        />
-        <InputField
-          placeholder="Phone"
-          value={phone}
-          keyboardType="phone-pad"
-          onChangeText={setPhone}
-          iconLeft={<MaterialIcons name="phone" size={20} color="#19529C" />}
-        />
-        <InputField
-          placeholder="Supplier Type"
-          value={type}
-          onChangeText={setType}
-          iconLeft={<MaterialIcons name="payments" size={20} color="#19529C" />}
-        />
-        <InputField
-          placeholder="Address"
-          value={address}
-          multiline
-          onChangeText={setAddress}
-          iconLeft={<Entypo name="location" size={20} color="#19529C" />}
-        />
-
-        <Animated.View
-          style={[styles.saveWrapper, { transform: [{ scale: scaleAnim }] }]}
-        >
-          <Pressable style={styles.saveBtn} onPress={handleUpdate}>
-            <Text style={styles.saveText}>
-              {saving ? "Updating..." : "Update"}
-            </Text>
-          </Pressable>
-        </Animated.View>
+  if (loading) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
+        <Header title="Edit Supplier" showBack />
+        <LoadingState label="Loading supplier..." />
       </View>
+    );
+  }
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
+      <Header title="Edit Supplier" showBack />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: Math.max(insets.bottom, 20) + 24 },
+          ]}
+        >
+          <View
+            style={[
+              styles.card,
+              shadow.sm,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Pressable onPress={pickImage} style={styles.photoBox}>
+              <View style={[styles.photoWrap, { borderColor: colors.goldBorder }]}>
+                <Image
+                  source={
+                    image
+                      ? { uri: image.uri }
+                      : require("../../../assets/images/placeholder.jpg")
+                  }
+                  style={styles.photo}
+                />
+              </View>
+              <View style={[styles.pickBadge, { backgroundColor: colors.primarySoft }]}>
+                <AppIcon name="image-plus" size={14} color={colors.primary} />
+                <Text style={[styles.pickText, { color: colors.primary }]}>Change photo</Text>
+              </View>
+            </Pressable>
+
+            <InputField
+              label="Supplier Name"
+              placeholder="Name"
+              value={name}
+              onChangeText={setName}
+              iconLeft={<AppIcon name="user" size={18} color={colors.muted} />}
+            />
+            <InputField
+              label="Phone Number"
+              placeholder="03XX-XXXXXXX"
+              value={phone}
+              keyboardType="phone-pad"
+              onChangeText={setPhone}
+              iconLeft={<AppIcon name="phone" size={18} color={colors.muted} />}
+            />
+            <InputField
+              label="Supplier Type"
+              placeholder="Distributor / Wholesaler"
+              value={type}
+              onChangeText={setType}
+              iconLeft={<AppIcon name="category" size={18} color={colors.muted} />}
+            />
+            <InputField
+              label="Address"
+              placeholder="Full address"
+              value={address}
+              multiline
+              onChangeText={setAddress}
+              iconLeft={<AppIcon name="location" size={18} color={colors.muted} />}
+            />
+
+            <View style={{ paddingHorizontal: 20, marginTop: 8 }}>
+              <PrimaryButton
+                title={saving ? "Updating..." : "Update Supplier"}
+                variant="gradient"
+                size="lg"
+                loading={saving}
+                onPress={handleUpdate}
+              />
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingVertical: 30, backgroundColor: "#fff" },
-  heading: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#1E57A6",
-    paddingHorizontal: 25,
-    marginBottom: 20,
-  },
-  imageRow: {
+  screen: { flex: 1 },
+  content: { padding: 16 },
+  card: { borderRadius: 22, borderWidth: 1, paddingVertical: 20 },
+  photoBox: { alignItems: "center", marginBottom: 18 },
+  photoWrap: { width: 100, height: 100, borderRadius: 30, borderWidth: 2, overflow: "hidden" },
+  photo: { width: "100%", height: "100%" },
+  pickBadge: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 25,
-    marginBottom: 20,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    marginTop: 10,
   },
-  profile: {
-    width: 80,
-    height: 80,
-    borderRadius: 50,
-    borderWidth: 2,
-    borderColor: "#ddd",
-    marginRight: 15,
-  },
-  browseBtn: {
-    borderWidth: 1,
-    borderColor: "#1E57A6",
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 10,
-  },
-  browseText: { color: "#1E57A6", fontWeight: "600" },
-  saveWrapper: { alignItems: "center", marginTop: 30 },
-  saveBtn: {
-    backgroundColor: "#F48424",
-    paddingVertical: 12,
-    paddingHorizontal: 30,
-    borderRadius: 12,
-  },
-  saveText: { color: "#fff", fontWeight: "bold", fontSize: 16 },
+  pickText: { fontSize: 12, fontWeight: "700" },
 });

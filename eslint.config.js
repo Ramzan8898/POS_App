@@ -5,6 +5,9 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*'],
+    rules: { 'react-hooks/set-state-in-effect': 'warn' },
+  },
+  {
+    ignores: ['dist/*', 'dist-sync-check/*', '.expo/*', 'android/*', '.gradle-user-home/*'],
   },
 ]);
