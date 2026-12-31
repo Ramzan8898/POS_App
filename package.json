@@ -5,7 +5,9 @@
   "scripts": {
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
-    "android": "expo run:android",
+    "android": "npm run android:dev",
+    "android:build": "expo run:android",
+    "android:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-android-dev.ps1",
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint"

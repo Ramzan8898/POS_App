@@ -8,6 +8,7 @@ import {
   Alert,
   FlatList,
   Image,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -569,33 +570,52 @@ export default function POSScreen() {
                     pressed && !outOfStock && styles.pressed,
                   ]}
                 >
-                  <View style={styles.productImgWrap}>
-                    <Image
-                      source={
-                        imgUri
-                          ? { uri: imgUri }
-                          : require("../../assets/images/product.webp")
-                      }
-                      style={styles.productImg}
-                      resizeMode="cover"
-                    />
-                    {inCartQty > 0 && (
-                      <View
-                        style={[
-                          styles.inCartPill,
-                          { backgroundColor: colors.primary },
-                        ]}
-                      >
-                        <Text style={[styles.inCartText, { color: colors.onPrimary }]}>
-                          {inCartQty}
-                        </Text>
-                      </View>
-                    )}
+                  <View style={styles.productTopRow}>
+                    <View style={styles.productImgWrap}>
+                      <Image
+                        source={
+                          imgUri
+                            ? { uri: imgUri }
+                            : require("../../assets/images/product.webp")
+                        }
+                        style={styles.productImg}
+                        resizeMode="cover"
+                      />
+                      {inCartQty > 0 && (
+                        <View
+                          style={[
+                            styles.inCartPill,
+                            { backgroundColor: colors.primary },
+                          ]}
+                        >
+                          <Text style={[styles.inCartText, { color: colors.onPrimary }]}>
+                            {inCartQty}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <View
+                      style={[
+                        styles.addOrb,
+                        {
+                          backgroundColor: outOfStock
+                            ? colors.surfaceAlt
+                            : colors.primarySoft,
+                        },
+                      ]}
+                    >
+                      <AppIcon
+                        name="plus"
+                        size={17}
+                        color={outOfStock ? colors.muted : isDark ? colors.goldStrong : colors.primary}
+                        strokeWidth={2.4}
+                      />
+                    </View>
                   </View>
 
-                  <View style={{ flex: 1, gap: 4 }}>
+                  <View style={styles.productDetails}>
                     <Text
-                      numberOfLines={1}
+                      numberOfLines={2}
                       style={[styles.productName, { color: colors.text }]}
                     >
                       {item.product_name}
@@ -610,24 +630,6 @@ export default function POSScreen() {
                         tone={outOfStock ? "danger" : lowStock ? "warning" : "success"}
                       />
                     </View>
-                  </View>
-
-                  <View
-                    style={[
-                      styles.addOrb,
-                      {
-                        backgroundColor: outOfStock
-                          ? colors.surfaceAlt
-                          : colors.primarySoft,
-                      },
-                    ]}
-                  >
-                    <AppIcon
-                      name="plus"
-                      size={18}
-                      color={outOfStock ? colors.muted : isDark ? colors.goldStrong : colors.primary}
-                      strokeWidth={2.4}
-                    />
                   </View>
                 </Pressable>
               );
@@ -1018,7 +1020,10 @@ export default function POSScreen() {
         animationType="slide"
         onRequestClose={() => setCustomerModal(false)}
       >
-        <View style={styles.sheetOverlay}>
+        <KeyboardAvoidingView
+          style={styles.sheetOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
           <Pressable
             style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
             onPress={() => setCustomerModal(false)}
@@ -1136,7 +1141,7 @@ export default function POSScreen() {
               }}
             />
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ADD NEW CUSTOMER MODAL */}
@@ -1146,7 +1151,10 @@ export default function POSScreen() {
         animationType="slide"
         onRequestClose={() => setAddCustomerModal(false)}
       >
-        <View style={styles.sheetOverlay}>
+        <KeyboardAvoidingView
+          style={styles.sheetOverlay}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
           <Pressable
             style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
             onPress={() => setAddCustomerModal(false)}
@@ -1170,7 +1178,7 @@ export default function POSScreen() {
               />
             </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -1298,17 +1306,29 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   selectChipText: { fontSize: 12, fontWeight: "700" },
-  productList: { gap: 9 },
-  productCard: {
+  productList: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 11,
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: 9,
+  },
+  productCard: {
+    width: "48.5%",
+    minHeight: 142,
+    justifyContent: "space-between",
+    padding: 10,
     borderRadius: 16,
     borderWidth: 1,
   },
+  productTopRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  productDetails: { flex: 1, justifyContent: "flex-end" },
   productImgWrap: { position: "relative" },
-  productImg: { width: 52, height: 52, borderRadius: 13, backgroundColor: "#E8ECF4" },
+  productImg: { width: 46, height: 46, borderRadius: 12, backgroundColor: "#E8ECF4" },
   inCartPill: {
     position: "absolute",
     top: -5,
@@ -1323,13 +1343,13 @@ const styles = StyleSheet.create({
     borderColor: "#FFFFFF",
   },
   inCartText: { fontSize: 10, fontWeight: "800" },
-  productName: { fontSize: 14, fontWeight: "700" },
-  productMetaRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  productPrice: { fontSize: 13.5, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  productName: { fontSize: 12.5, lineHeight: 16, fontWeight: "700", minHeight: 32 },
+  productMetaRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, marginTop: 4 },
+  productPrice: { fontSize: 11.5, fontWeight: "800", fontVariant: ["tabular-nums"] },
   addOrb: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },

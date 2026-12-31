@@ -123,7 +123,6 @@ export default function EditSupplier() {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
-          "Content-Type": "multipart/form-data",
         },
         body: form,
       });
@@ -154,7 +153,7 @@ export default function EditSupplier() {
       <Header title="Edit Supplier" showBack />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -189,6 +188,7 @@ export default function EditSupplier() {
 
             <InputField
               label="Supplier Name"
+              required
               placeholder="Name"
               value={name}
               onChangeText={setName}
@@ -196,6 +196,7 @@ export default function EditSupplier() {
             />
             <InputField
               label="Phone Number"
+              required
               placeholder="03XX-XXXXXXX"
               value={phone}
               keyboardType="phone-pad"

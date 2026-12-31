@@ -56,7 +56,7 @@ export default function EditProfileModal({ visible, user, onClose, onSave }) {
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.root}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
@@ -99,6 +99,7 @@ export default function EditProfileModal({ visible, user, onClose, onSave }) {
 
             <InputField
               label="Full Name"
+              required
               value={name}
               onChangeText={setName}
               placeholder="Your full name"

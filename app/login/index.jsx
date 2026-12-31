@@ -1,11 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -17,6 +18,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import AppIcon from "../../components/AppIcon";
 import BrandEmblem from "../../components/BrandEmblem";
+import { FormWaves } from "../../components/LoginWaves";
 import { API_ROOT } from "../../lib/config.js";
 import { useAppTheme } from "../../lib/theme";
 import { cloudLogin, cloudRegister, cloudResetPassword } from "../../lib/cloud-data";
@@ -26,7 +28,8 @@ const API_URL = `${API_ROOT}/login`;
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { colors, isDark, shadow } = useAppTheme();
+  const scrollRef = useRef(null);
+  const { colors, isDark } = useAppTheme();
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
@@ -130,122 +133,39 @@ export default function LoginScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
+        <FormWaves colors={colors} compact={isSignup} />
         <ScrollView
+          ref={scrollRef}
+          style={styles.scrollView}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+          keyboardDismissMode="on-drag"
+          nestedScrollEnabled
+          showsVerticalScrollIndicator
         >
-          {/* Executive Hero Card */}
-          <LinearGradient
-            colors={[colors.heroStart, colors.heroMid, colors.heroEnd]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.banner, shadow.lg]}
-          >
-            <View style={styles.orbLarge} />
-            <View style={styles.orbSmall} />
-
-            <View style={styles.brandRow}>
-              <View style={styles.brandIcon}>
-                <BrandEmblem size={36} />
-              </View>
-              <View>
-                <Text style={styles.brandName}>Wholesale Retail</Text>
-                <Text style={styles.brandSub}>WHOLESALE & RETAIL</Text>
-              </View>
-            </View>
-
-            <View style={{ marginTop: 28 }}>
-              <Text style={styles.welcome}>
-                Your business,{"\n"}in executive hands.
-              </Text>
-              <Text style={styles.bannerCopy}>
-                Sales, inventory, staff attendance, and customer ledgers unified in one sleek workspace.
-              </Text>
-            </View>
-
-            <View style={styles.bannerFooter}>
-              <View style={styles.securePill}>
-                <AppIcon name="shield-check-outline" size={14} color={colors.champagne} />
-                <Text style={[styles.secure, { color: colors.champagne }]}>
-                  ENCRYPTED ACCESS
-                </Text>
-              </View>
-              <Text style={styles.liveLabel}>POS READY</Text>
-            </View>
-          </LinearGradient>
-
-          {/* Form Surface */}
-          <View
-            style={[
-              styles.form,
-              shadow.md,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            {firebaseConfigured && (
-              <View style={[styles.modeSwitch, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                {[
-                  { id: "login", label: "Sign in" },
-                  { id: "signup", label: "Create account" },
-                ].map((tab) => {
-                  const active = mode === tab.id;
-                  return (
-                    <Pressable
-                      key={tab.id}
-                      onPress={() => {
-                        setMode(tab.id);
-                        setConfirmPassword("");
-                      }}
-                      style={[
-                        styles.modeBtn,
-                        active && {
-                          backgroundColor: isDark ? colors.goldSoft : colors.primary,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.modeText,
-                          {
-                            color: active
-                              ? isDark
-                                ? colors.goldStrong
-                                : "#FFFFFF"
-                              : colors.textSecondary,
-                          },
-                        ]}
-                      >
-                        {tab.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
-
-            <View style={[styles.eyebrowPill, { backgroundColor: colors.goldSoft, borderColor: colors.goldBorder }]}>
-              <Text style={[styles.eyebrow, { color: colors.goldText }]}>
-                {isSignup ? "NEW ACCOUNT" : "WELCOME BACK"}
-              </Text>
-            </View>
+          <View style={styles.authContent}>
+          <View style={styles.logoArea}>
+            <BrandEmblem size={60} navyColor={isDark ? "#FFFFFF" : colors.primary} curveColor={colors.champagne} />
+            <Text style={[styles.logoLabel, { color: colors.text }]}>Wholesale Retail</Text>
+          </View>
+          <View style={styles.form}>
+            <Text style={[styles.formEyebrow, { color: colors.goldText }]}>ACCOUNT ACCESS</Text>
             <Text style={[styles.heading, { color: colors.text }]}>
-              {isSignup ? "Create shared account" : "Sign in to continue"}
+              {isSignup ? "Create your account" : "Welcome back!"}
             </Text>
             <Text style={[styles.description, { color: colors.textSecondary }]}>
               {firebaseConfigured
                 ? isSignup
-                  ? "Use the same email and password to sign in on both desktop and mobile."
-                  : "Sign in with the same email and password used on the desktop app."
-                : "Enter your staff credentials connected to the store server."}
+                  ? "Use the same email and password to sign in on desktop and mobile."
+                  : "Sign in to continue to your business workspace."
+                : "Sign in with your store account."}
             </Text>
 
             {isSignup && (
               <>
-                <Text style={[styles.label, { color: colors.text }]}>Full name</Text>
+                <Text style={[styles.label, { color: colors.text }]}>
+                  Full name<Text style={styles.required}> *</Text>
+                </Text>
                 <View
                   style={[
                     styles.inputWrap,
@@ -278,7 +198,7 @@ export default function LoginScreen() {
                   />
                 </View>
 
-                <Text style={[styles.label, { color: colors.text }]}>Username (optional)</Text>
+                <Text style={[styles.label, { color: colors.text }]}>Username</Text>
                 <View
                   style={[
                     styles.inputWrap,
@@ -314,7 +234,9 @@ export default function LoginScreen() {
               </>
             )}
 
-            <Text style={[styles.label, { color: colors.text }]}>Email address</Text>
+            <Text style={[styles.label, { color: colors.text }]}>
+              Email address<Text style={styles.required}> *</Text>
+            </Text>
             <View
               style={[
                 styles.inputWrap,
@@ -349,7 +271,9 @@ export default function LoginScreen() {
               />
             </View>
 
-            <Text style={[styles.label, { color: colors.text }]}>Password</Text>
+            <Text style={[styles.label, { color: colors.text }]}>
+              Password<Text style={styles.required}> *</Text>
+            </Text>
             <View
               style={[
                 styles.inputWrap,
@@ -392,7 +316,9 @@ export default function LoginScreen() {
 
             {isSignup && (
               <>
-                <Text style={[styles.label, { color: colors.text }]}>Confirm password</Text>
+                <Text style={[styles.label, { color: colors.text }]}>
+                  Confirm password<Text style={styles.required}> *</Text>
+                </Text>
                 <View
                   style={[
                     styles.inputWrap,
@@ -428,80 +354,72 @@ export default function LoginScreen() {
               </>
             )}
 
-            <Pressable
-              onPress={handleSubmit}
-              disabled={busy}
-              style={({ pressed }) => [
-                styles.submitWrap,
-                shadow.md,
-                pressed && styles.pressed,
-                busy && styles.disabled,
-              ]}
-            >
-              <LinearGradient
-                colors={isDark ? [colors.champagne, colors.gold] : [colors.heroMid, colors.primaryDeep]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.submit}
-              >
-                {busy ? (
-                  <ActivityIndicator color={isDark ? "#081124" : "#FFFFFF"} />
-                ) : (
-                  <>
-                    <Text style={[styles.submitText, { color: isDark ? "#081124" : "#FFFFFF" }]}>
-                      {isSignup ? "Create account" : "Sign in securely"}
-                    </Text>
-                    <View
-                      style={[
-                        styles.submitArrow,
-                        {
-                          backgroundColor: isDark
-                            ? "rgba(8,17,36,0.14)"
-                            : "rgba(255,255,255,0.16)",
-                        },
-                      ]}
-                    >
-                      <AppIcon
-                        name="arrow-right"
-                        size={18}
-                        color={isDark ? "#081124" : "#FFFFFF"}
-                      />
-                    </View>
-                  </>
-                )}
-              </LinearGradient>
-            </Pressable>
-
             {firebaseConfigured && !isSignup && (
               <Pressable
                 onPress={handleResetPassword}
                 disabled={resetBusy || busy}
-                style={{ alignSelf: "center", marginTop: 12, paddingVertical: 4 }}
+                style={{ alignSelf: "flex-end", marginTop: 10, paddingVertical: 4 }}
               >
-                <Text style={{ fontSize: 12.5, fontWeight: "700", color: isDark ? colors.goldStrong : colors.primary }}>
+                <Text style={{ fontSize: 12, fontWeight: "600", color: isDark ? colors.goldStrong : colors.primary }}>
                   {resetBusy ? "Sending reset email..." : "Forgot password?"}
                 </Text>
               </Pressable>
             )}
 
-            <View
-              style={[
-                styles.help,
-                { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+            <Pressable
+              onPress={handleSubmit}
+              disabled={busy}
+              style={({ pressed }) => [
+                styles.submitWrap,
+                pressed && styles.pressed,
+                busy && styles.disabled,
               ]}
             >
-              <AppIcon name="information-outline" size={16} color={colors.muted} />
-              <Text style={[styles.helpText, { color: colors.textSecondary }]}>
-                {firebaseConfigured
-                  ? "Accounts are synced live via Firebase Auth across desktop and mobile apps."
-                  : "Connects automatically to the business server configured for this device."}
-              </Text>
-            </View>
-          </View>
+              <LinearGradient
+                colors={isDark ? [colors.champagne, colors.gold] : [colors.heroStart, colors.heroEnd]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.submitGradient}
+              >
+                <View style={styles.submit}>
+                  {busy ? (
+                    <ActivityIndicator color={colors.onPrimary} />
+                  ) : (
+                    <>
+                      <Text style={[styles.submitText, { color: colors.onPrimary }]}>
+                        {isSignup ? "Create account" : "Sign in"}
+                      </Text>
+                      <View style={[styles.submitArrow, { backgroundColor: isDark ? "rgba(8,17,36,0.10)" : "rgba(255,255,255,0.13)" }]}>
+                        <AppIcon name="arrow-right" size={19} color={colors.onPrimary} />
+                      </View>
+                    </>
+                  )}
+                </View>
+              </LinearGradient>
+            </Pressable>
 
-          <Text style={[styles.version, { color: colors.muted }]}>
-            GEO MEDICAL STORE · BUSINESS MANAGER
-          </Text>
+            {firebaseConfigured && (
+              <View style={styles.modePrompt}>
+                <Text style={[styles.modePromptText, { color: colors.textSecondary }]}>
+                  {isSignup ? "Already have an account? " : "New user? "}
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setMode(isSignup ? "login" : "signup");
+                    setConfirmPassword("");
+                    requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false }));
+                  }}
+                  hitSlop={8}
+                >
+                  <Text style={[styles.modePromptLink, { color: isDark ? colors.goldStrong : colors.primary }]}>
+                    {isSignup ? "Sign in" : "Sign up"}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -510,163 +428,65 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  scrollView: { flex: 1 },
   content: {
     flexGrow: 1,
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 26,
     justifyContent: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 20,
   },
-  banner: {
-    borderRadius: 26,
-    padding: 24,
-    overflow: "hidden",
-    position: "relative",
+  authContent: {
+    width: "100%",
+    maxWidth: 440,
+    alignSelf: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 12,
   },
-  orbLarge: {
-    position: "absolute",
-    width: 190,
-    height: 190,
-    borderRadius: 95,
-    right: -55,
-    top: -65,
-    backgroundColor: "rgba(245,216,132,0.12)",
-  },
-  orbSmall: {
-    position: "absolute",
-    width: 110,
-    height: 110,
-    borderRadius: 55,
-    left: -30,
-    bottom: -40,
-    backgroundColor: "rgba(255,255,255,0.06)",
-  },
-  brandRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  brandIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 15,
-    backgroundColor: "rgba(255,255,255,0.96)",
-    borderWidth: 1,
-    borderColor: "rgba(245,216,132,0.45)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandName: { fontSize: 16, fontWeight: "800", color: "#FFFFFF", letterSpacing: -0.2 },
-  brandSub: { fontSize: 9, fontWeight: "800", color: "#F5D884", letterSpacing: 1.4, marginTop: 2 },
-  welcome: {
-    color: "#FFFFFF",
-    fontSize: 30,
-    lineHeight: 36,
-    fontWeight: "800",
-    letterSpacing: -0.8,
-  },
-  bannerCopy: {
-    color: "#C6D3E8",
-    fontSize: 13,
-    lineHeight: 20,
-    marginTop: 10,
-    maxWidth: 300,
-  },
-  bannerFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 22,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.12)",
-  },
-  securePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: "rgba(245,216,132,0.12)",
-  },
-  secure: { fontSize: 9.5, fontWeight: "800", letterSpacing: 1.1 },
-  liveLabel: { fontSize: 9.5, fontWeight: "700", color: "rgba(255,255,255,0.55)", letterSpacing: 1.2 },
+  logoArea: { alignItems: "center", marginBottom: 16 },
+  logoLabel: { fontSize: 17, fontWeight: "800", letterSpacing: -0.3, marginTop: 8 },
   form: {
-    borderWidth: 1,
-    borderRadius: 24,
-    padding: 22,
-    marginTop: 16,
+    paddingTop: 4,
   },
-  eyebrowPill: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  modeSwitch: {
-    flexDirection: "row",
-    padding: 4,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 4,
-    marginBottom: 16,
-  },
-  modeBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modeText: {
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  eyebrow: { fontSize: 9.5, fontWeight: "800", letterSpacing: 1.4 },
-  heading: { fontWeight: "800", fontSize: 23, letterSpacing: -0.5, marginTop: 10 },
-  description: { fontSize: 13, lineHeight: 19, marginTop: 5, marginBottom: 18 },
-  label: { fontSize: 12, fontWeight: "700", marginBottom: 7, marginTop: 14 },
+  formEyebrow: { fontSize: 10, fontWeight: "800", letterSpacing: 1.7, marginBottom: 6, textAlign: "center" },
+  heading: { fontWeight: "800", fontSize: 25, letterSpacing: -0.6, textAlign: "center" },
+  description: { fontSize: 14, lineHeight: 20, marginTop: 5, marginBottom: 12, textAlign: "center" },
+  label: { fontSize: 13, fontWeight: "600", marginBottom: 6, marginTop: 12 },
   inputWrap: {
-    height: 52,
-    borderWidth: 1.5,
-    borderRadius: 14,
+    height: 50,
+    borderWidth: 1,
+    borderRadius: 16,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 14,
-    gap: 11,
+    gap: 9,
   },
   input: { flex: 1, height: "100%", fontSize: 14, fontWeight: "500" },
-  submitWrap: { marginTop: 22, borderRadius: 15 },
+  required: { color: "#FF7777", fontWeight: "800" },
+  submitWrap: { marginTop: 18, borderRadius: 17, overflow: "hidden" },
+  submitGradient: { height: 52, borderRadius: 17 },
   submit: {
-    height: 54,
-    borderRadius: 15,
-    paddingHorizontal: 18,
+    flex: 1,
+    paddingHorizontal: 16,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+  },
+  submitText: { fontWeight: "700", fontSize: 16, letterSpacing: 0.1 },
+  submitArrow: { width: 32, height: 32, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  modePrompt: {
     flexDirection: "row",
-  },
-  submitText: { fontWeight: "800", fontSize: 15, letterSpacing: 0.1 },
-  submitArrow: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    alignItems: "center",
     justifyContent: "center",
+    alignItems: "center",
+    marginTop: 13,
   },
+  modePromptText: { fontSize: 13 },
+  modePromptLink: { fontSize: 13, fontWeight: "700" },
   pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   disabled: { opacity: 0.65 },
-  help: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
-    marginTop: 16,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  helpText: { flex: 1, fontSize: 11.5, lineHeight: 16 },
   version: {
-    fontSize: 9.5,
+    fontSize: 9,
     fontWeight: "700",
-    letterSpacing: 1.4,
+    letterSpacing: 1,
     textAlign: "center",
     marginTop: 22,
   },

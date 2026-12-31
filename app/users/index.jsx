@@ -288,7 +288,7 @@ export default function UsersScreen() {
       >
         <KeyboardAvoidingView
           style={styles.sheetRoot}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
           <Pressable
             style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
@@ -308,21 +308,17 @@ export default function UsersScreen() {
             <View style={[styles.handle, { backgroundColor: colors.muted }]} />
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <View style={styles.sheetHeader}>
-                <Text style={[styles.eyebrow, { color: colors.goldText }]}>
-                  {editingUser ? "EDIT ACCOUNT" : "NEW SHARED ACCOUNT"}
-                </Text>
                 <Text style={[styles.sheetTitle, { color: colors.text }]}>
                   {editingUser ? editingUser.name : "Add team user"}
                 </Text>
-                <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>
-                  {editingUser
-                    ? "Changes apply to both desktop and mobile apps."
-                    : "They can sign in with this email and password on both desktop and mobile."}
+                <Text numberOfLines={1} style={[styles.sheetSub, { color: colors.textSecondary }]}>
+                  {editingUser ? "Update this team account." : "Create a shared team sign-in."}
                 </Text>
               </View>
 
               <InputField
                 label="Full name"
+                required
                 value={name}
                 onChangeText={setName}
                 placeholder="e.g. Ali Khan"
@@ -331,7 +327,7 @@ export default function UsersScreen() {
 
               {!editingUser && (
                 <InputField
-                  label="Username (optional)"
+                  label="Username"
                   value={username}
                   onChangeText={(v) => setUsername(v.toLowerCase())}
                   placeholder="Auto-generated if empty"
@@ -342,6 +338,7 @@ export default function UsersScreen() {
 
               <InputField
                 label="Email address"
+                required
                 value={email}
                 onChangeText={setEmail}
                 placeholder="staff@business.com"
@@ -353,17 +350,20 @@ export default function UsersScreen() {
 
               {!editingUser && (
                 <InputField
-                  label="Password (min 6 chars)"
+                  label="Password"
+                  required
                   value={password}
                   onChangeText={setPassword}
-                  placeholder="Enter password"
+                  placeholder="Minimum 6 characters"
                   secure
                   iconLeft={<AppIcon name="lock-outline" size={18} color={colors.muted} />}
                 />
               )}
 
               <View style={styles.fieldBlock}>
-                <Text style={[styles.fieldLabel, { color: colors.text }]}>Role</Text>
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>
+                  Role<Text style={styles.required}> *</Text>
+                </Text>
                 <View style={styles.roleRow}>
                   {ROLE_OPTIONS.map((opt) => {
                     const selected = role === opt.id;
@@ -516,11 +516,11 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sheetHeader: { paddingHorizontal: 20, marginBottom: 10 },
-  eyebrow: { fontSize: 10, fontWeight: "800", letterSpacing: 1.4 },
   sheetTitle: { fontSize: 22, fontWeight: "800", letterSpacing: -0.4, marginTop: 3 },
   sheetSub: { fontSize: 12.5, lineHeight: 18, marginTop: 4 },
   fieldBlock: { paddingHorizontal: 20, marginTop: 6, marginBottom: 10 },
   fieldLabel: { fontSize: 12.5, fontWeight: "700", marginBottom: 8 },
+  required: { color: "#DC2626", fontWeight: "800" },
   roleRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   roleChip: {
     paddingHorizontal: 14,

@@ -62,7 +62,6 @@ export default function AddSupplier({ onSuccess, onClose }) {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
-          "Content-Type": "multipart/form-data",
         },
         body: form,
       });
@@ -111,6 +110,7 @@ export default function AddSupplier({ onSuccess, onClose }) {
 
       <InputField
         label="Supplier Name"
+        required
         placeholder="Enter supplier name"
         value={name}
         onChangeText={setName}
@@ -118,6 +118,7 @@ export default function AddSupplier({ onSuccess, onClose }) {
       />
       <InputField
         label="Phone Number"
+        required
         placeholder="03XX-XXXXXXX"
         value={phone}
         keyboardType="phone-pad"

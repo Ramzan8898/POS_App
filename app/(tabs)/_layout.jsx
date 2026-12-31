@@ -55,7 +55,7 @@ function TabIconButton({ meta, isFocused, onPress, onLongPress, activeLabel }) {
         <AppIcon
           name={meta.icon}
           size={23}
-          color={isFocused ? "#091834" : "rgba(218,229,248,0.68)"}
+          color={isFocused ? "#0B2450" : "rgba(218,229,248,0.68)"}
           strokeWidth={isFocused ? 2.35 : 1.85}
         />
       </Animated.View>
@@ -124,16 +124,16 @@ function PremiumTabBar({ state, descriptors, emitter, navigateToTab, navigation 
           {/* Subtle metallic top sheen highlight */}
           <LinearGradient
             colors={[
-              "rgba(245,216,132,0)",
-              "rgba(249,228,152,0.48)",
-              "rgba(245,216,132,0)",
+              "rgba(159,197,255,0)",
+              "rgba(191,219,255,0.5)",
+              "rgba(159,197,255,0)",
             ]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.topSheen}
           />
 
-          {/* Sliding glowing metallic gold active circle */}
+          {/* Sliding cool-blue active indicator */}
           {slotWidth > 0 && (
             <Animated.View
               pointerEvents="none"
@@ -144,13 +144,12 @@ function PremiumTabBar({ state, descriptors, emitter, navigateToTab, navigation 
             >
               <View style={styles.haloRing}>
                 <LinearGradient
-                  colors={["#FCE8A6", "#EBC15D", "#C89738"]}
+                  colors={["#DCEBFF", "#A9CBFF", "#78A9EF"]}
                   start={{ x: 0.15, y: 0 }}
                   end={{ x: 0.85, y: 1 }}
-                  style={styles.goldCircle}
+                  style={styles.activeCircle}
                 >
-                  {/* Glossy inner highlight dot/arc */}
-                  <View style={styles.goldGloss} />
+                  <View style={styles.activeGloss} />
                 </LinearGradient>
               </View>
             </Animated.View>
@@ -267,21 +266,21 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: HALO_PAD,
     borderRadius: HALO_SIZE / 2,
-    backgroundColor: "rgba(245,216,132,0.16)",
+    backgroundColor: "rgba(151,190,247,0.2)",
     borderWidth: 1,
-    borderColor: "rgba(245,216,132,0.34)",
+    borderColor: "rgba(191,219,255,0.45)",
   },
-  goldCircle: {
+  activeCircle: {
     flex: 1,
     borderRadius: CIRCLE_SIZE / 2,
     overflow: "hidden",
-    shadowColor: "#F5D884",
+    shadowColor: "#9EC5FF",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.45,
     shadowRadius: 12,
     elevation: 8,
   },
-  goldGloss: {
+  activeGloss: {
     position: "absolute",
     top: 2,
     left: 10,

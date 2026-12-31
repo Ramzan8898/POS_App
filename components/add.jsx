@@ -67,7 +67,6 @@ export default function AddUser({ title = "Employee", onSuccess, onClose }) {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
-          "Content-Type": "multipart/form-data",
         },
         body: form,
       });
@@ -116,6 +115,7 @@ export default function AddUser({ title = "Employee", onSuccess, onClose }) {
 
       <InputField
         label="Full Name"
+        required
         placeholder="Enter name"
         value={name}
         onChangeText={setName}
@@ -123,6 +123,7 @@ export default function AddUser({ title = "Employee", onSuccess, onClose }) {
       />
       <InputField
         label="Phone Number"
+        required
         placeholder="03XX-XXXXXXX"
         value={phone}
         onChangeText={setPhone}

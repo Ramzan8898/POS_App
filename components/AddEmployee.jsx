@@ -3,6 +3,8 @@ import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { API_ROOT } from "../lib/config.js";
+import { firebaseConfigured } from "../lib/firebase";
+import { saveCloudEmployee } from "../lib/cloud-data";
 import { useAppTheme } from "../lib/theme";
 import AppIcon from "./AppIcon";
 import InputField from "./input";
@@ -29,19 +31,34 @@ export default function AddEmployee({ onSuccess, onClose }) {
   };
 
   const handleSave = async () => {
-    if (!name || !phone) {
+    if (!name.trim() || !phone.trim()) {
       return Alert.alert("Required", "Employee name & phone are required!");
     }
 
     try {
       setSaving(true);
+      if (firebaseConfigured) {
+        await saveCloudEmployee({
+          name,
+          phone,
+          salary,
+          address,
+          photo: image,
+        });
+        Alert.alert("Success", "Employee added!");
+        onSuccess?.();
+        onClose?.();
+        return;
+      }
+
       const token = await AsyncStorage.getItem("token");
+      if (!token) throw new Error("Please sign in again before adding an employee.");
       const form = new FormData();
 
-      form.append("name", name);
-      form.append("phone", phone);
-      form.append("salary", salary);
-      form.append("address", address);
+      form.append("name", name.trim());
+      form.append("phone", phone.trim());
+      form.append("salary", salary.trim());
+      form.append("address", address.trim());
 
       if (image) {
         form.append("photo", {
@@ -56,22 +73,35 @@ export default function AddEmployee({ onSuccess, onClose }) {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
-          "Content-Type": "multipart/form-data",
         },
         body: form,
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
 
-      if (data.success || data.Message) {
-        Alert.alert("Success", "Employee added!");
-        onSuccess?.();
-        onClose?.();
-      } else {
-        Alert.alert("Error", "Failed to add employee");
+      if (!response.ok) {
+        const validationMessage = data?.errors
+          ? Object.values(data.errors).flat().join("\n")
+          : "";
+        throw new Error(
+          validationMessage ||
+            data?.message ||
+            data?.Message ||
+            `Server returned status ${response.status}.`
+        );
       }
+      if (
+        data?.success !== true &&
+        !/\bsuccess(?:ful(?:ly)?)?\b/i.test(String(data?.Message || data?.message || ""))
+      ) {
+        throw new Error(data?.message || data?.Message || "The server did not confirm the employee was added.");
+      }
+
+      Alert.alert("Success", "Employee added!");
+      onSuccess?.();
+      onClose?.();
     } catch (e) {
-      Alert.alert("Error", "Something went wrong!");
+      Alert.alert("Could not add employee", e.message || "Please check your connection and try again.");
       console.log("ERR =>", e);
     } finally {
       setSaving(false);
@@ -105,6 +135,7 @@ export default function AddEmployee({ onSuccess, onClose }) {
 
       <InputField
         label="Full Name"
+        required
         placeholder="Enter employee name"
         value={name}
         onChangeText={setName}
@@ -112,6 +143,7 @@ export default function AddEmployee({ onSuccess, onClose }) {
       />
       <InputField
         label="Phone Number"
+        required
         placeholder="03XX-XXXXXXX"
         value={phone}
         keyboardType="phone-pad"

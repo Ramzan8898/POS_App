@@ -153,7 +153,7 @@ export default function EditCustomer() {
       <Header title="Edit Customer" showBack />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -190,6 +190,7 @@ export default function EditCustomer() {
 
             <InputField
               label="Full Name"
+              required
               value={name}
               onChangeText={setName}
               placeholder="Customer name"
@@ -212,6 +213,7 @@ export default function EditCustomer() {
             />
             <InputField
               label="Phone Number"
+              required
               value={phone}
               onChangeText={setPhone}
               placeholder="03XX-XXXXXXX"

@@ -380,10 +380,6 @@ export default function Dashboard() {
             </Pressable>
           ))}
         </View>
-
-        <Text style={[styles.footer, { color: colors.muted }]}>
-          GEO MEDICAL STORE · EXECUTIVE POS
-        </Text>
       </ScrollView>
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
     </SafeAreaView>

@@ -10,6 +10,8 @@ import UserTable from "../../components/show";
 import { LoadingState, PrimaryButton, SearchBar } from "../../components/ui";
 import ViewUser from "../../components/ViewUser";
 import { API_ROOT } from "../../lib/config.js";
+import { cloudList, deactivateCloudEmployee } from "../../lib/cloud-data";
+import { firebaseConfigured } from "../../lib/firebase";
 import { useAppTheme } from "../../lib/theme";
 
 const BASE_URL = API_ROOT;
@@ -28,6 +30,10 @@ export default function EmployeesScreen() {
   const fetchEmployees = async () => {
     try {
       setLoading(true);
+      if (firebaseConfigured) {
+        setEmployees(await cloudList("employees"));
+        return;
+      }
       const token = await AsyncStorage.getItem("token");
       const res = await fetch(`${BASE_URL}/employees`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -36,6 +42,7 @@ export default function EmployeesScreen() {
       setEmployees(Array.isArray(data.Employees) ? data.Employees : []);
     } catch (e) {
       console.log("Fetch Employees Error:", e);
+      Alert.alert("Could not load employees", e.message || "Please check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -63,6 +70,12 @@ export default function EmployeesScreen() {
         style: "destructive",
         onPress: async () => {
           try {
+            if (firebaseConfigured) {
+              await deactivateCloudEmployee(id);
+              Alert.alert("Deleted", "Employee removed successfully!");
+              await fetchEmployees();
+              return;
+            }
             const token = await AsyncStorage.getItem("token");
             const res = await fetch(`${BASE_URL}/employee/${id}`, {
               method: "DELETE",
@@ -75,6 +88,7 @@ export default function EmployeesScreen() {
             }
           } catch (e) {
             console.log("Delete Error:", e);
+            Alert.alert("Could not delete employee", e.message || "Please try again.");
           }
         },
       },

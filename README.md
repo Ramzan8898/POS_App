@@ -1,6 +1,6 @@
-# Geo Medical Store mobile app
+# Wholeasale Retail mobile app
 
-An Expo / React Native mobile client for the Geo Medical Store business manager. It includes the launch and sign-in flow, dashboard, point of sale, sales, inventory, customer and supplier records, team tools, receipts, and account actions.
+An Expo / React Native mobile client for the business manager. It includes the launch and sign-in flow, dashboard, point of sale, sales, inventory, customer and supplier records, team tools, receipts, and account actions.
 
 ## Run on a phone
 

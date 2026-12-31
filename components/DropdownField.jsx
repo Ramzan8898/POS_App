@@ -5,6 +5,7 @@ import AppIcon from "./AppIcon";
 
 export default function DropdownField({
   label = "",
+  required = false,
   value,
   onChange,
   options = [],
@@ -14,7 +15,12 @@ export default function DropdownField({
 
   return (
     <View style={styles.wrapper}>
-      {label ? <Text style={[styles.label, { color: colors.text }]}>{label}</Text> : null}
+      {label ? (
+        <Text style={[styles.label, { color: colors.text }]}>
+          {label}
+          {required ? <Text style={styles.required}> *</Text> : null}
+        </Text>
+      ) : null}
 
       <TouchableOpacity
         style={[
@@ -102,6 +108,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginLeft: 2,
   },
+  required: { color: "#DC2626", fontWeight: "800" },
   input: {
     flexDirection: "row",
     alignItems: "center",

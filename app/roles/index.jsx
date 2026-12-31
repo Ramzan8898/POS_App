@@ -28,15 +28,39 @@ export default function RolesScreen() {
   ]);
   const [modalVisible, setModalVisible] = useState(false);
   const [newRole, setNewRole] = useState("");
+  const [editingRole, setEditingRole] = useState(null);
 
-  const addRole = () => {
+  const openAddRole = () => {
+    setEditingRole(null);
+    setNewRole("");
+    setModalVisible(true);
+  };
+
+  const openEditRole = (role) => {
+    setEditingRole(role);
+    setNewRole(role);
+    setModalVisible(true);
+  };
+
+  const saveRole = () => {
     const clean = newRole.trim();
-    if (!clean) return;
-    if (roles.some((r) => r.toLowerCase() === clean.toLowerCase())) {
+    if (!clean) return Alert.alert("Required", "Enter a role name.");
+    if (
+      roles.some(
+        (role) =>
+          role.toLowerCase() === clean.toLowerCase() &&
+          role !== editingRole
+      )
+    ) {
       return Alert.alert("Duplicate Role", "This role already exists.");
     }
-    setRoles([...roles, clean]);
+    if (editingRole) {
+      setRoles((prev) => prev.map((role) => (role === editingRole ? clean : role)));
+    } else {
+      setRoles((prev) => [...prev, clean]);
+    }
     setNewRole("");
+    setEditingRole(null);
     setModalVisible(false);
   };
 
@@ -88,7 +112,7 @@ export default function RolesScreen() {
                   tone="primary"
                   size={34}
                   iconSize={15}
-                  onPress={() => Alert.alert("Role", `Edit ${item}`)}
+                  onPress={() => openEditRole(item)}
                 />
                 <IconButton
                   icon="delete"
@@ -111,7 +135,7 @@ export default function RolesScreen() {
           icon="plus"
           variant="gradient"
           size="lg"
-          onPress={() => setModalVisible(true)}
+          onPress={openAddRole}
         />
       </View>
 
@@ -119,11 +143,14 @@ export default function RolesScreen() {
         <View style={styles.modalInner}>
           <View style={styles.modalHeader}>
             <Text style={[styles.eyebrow, { color: colors.goldText }]}>ACCESS CONTROL</Text>
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Add New Role</Text>
+            <Text style={[styles.modalTitle, { color: colors.text }]}>
+              {editingRole ? "Edit Role" : "Add New Role"}
+            </Text>
           </View>
 
           <InputField
             label="Role Name"
+            required
             placeholder="e.g. Supervisor"
             value={newRole}
             onChangeText={setNewRole}
@@ -134,13 +161,16 @@ export default function RolesScreen() {
             <PrimaryButton
               title="Cancel"
               variant="secondary"
-              onPress={() => setModalVisible(false)}
+              onPress={() => {
+                setModalVisible(false);
+                setEditingRole(null);
+              }}
               style={{ flex: 1 }}
             />
             <PrimaryButton
-              title="Save Role"
+              title={editingRole ? "Save Changes" : "Save Role"}
               variant="gradient"
-              onPress={addRole}
+              onPress={saveRole}
               style={{ flex: 1.4 }}
             />
           </View>

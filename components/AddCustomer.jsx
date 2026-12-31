@@ -75,7 +75,6 @@ export default function AddCustomer({ onSuccess, onClose }) {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
-          "Content-Type": "multipart/form-data",
         },
         body: form,
       });
@@ -124,6 +123,7 @@ export default function AddCustomer({ onSuccess, onClose }) {
 
       <InputField
         label="Full Name"
+        required
         placeholder="Enter customer name"
         value={name}
         onChangeText={setName}
@@ -145,7 +145,8 @@ export default function AddCustomer({ onSuccess, onClose }) {
         iconLeft={<AppIcon name="shop" size={18} color={colors.muted} />}
       />
       <InputField
-        label={firebaseConfigured ? "Phone Number (optional)" : "Phone Number"}
+        label="Phone Number"
+        required={!firebaseConfigured}
         placeholder="03XX-XXXXXXX"
         value={phone}
         keyboardType="phone-pad"

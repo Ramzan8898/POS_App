@@ -35,6 +35,10 @@ export default function Receipt() {
   const total = Number(params.total || 0);
   const paid = Number(params.paid || 0);
   const due = Number(params.due || 0);
+  const totalItemsCount = cart.reduce(
+    (sum, item) => sum + Number(item.qty ?? item.quantity ?? 1),
+    0
+  );
   const isComplete = String(params.status || "").toLowerCase() === "complete" || due <= 0;
 
   const [company, setCompany] = useState(null);
@@ -93,10 +97,13 @@ export default function Receipt() {
               ${item.product?.product_name || item.name || "Item"}
             </td>
             <td style="padding:10px 8px; text-align:center; border-bottom:1px solid #E2E8F0;">
-              ${item.qty || item.quantity || 1}
+              Rs ${Number(item.product?.selling_price ?? item.price ?? 0)}
+            </td>
+            <td style="padding:10px 8px; text-align:center; border-bottom:1px solid #E2E8F0;">
+              ${Number(item.qty ?? item.quantity ?? 1)}
             </td>
             <td style="padding:10px 8px; text-align:right; border-bottom:1px solid #E2E8F0; font-weight:700;">
-              Rs ${(item.qty || item.quantity || 1) * (item.product?.selling_price || item.price || 0)}
+              Rs ${Number(item.qty ?? item.quantity ?? 1) * Number(item.product?.selling_price ?? item.price ?? 0)}
             </td>
           </tr>`
         )
@@ -121,7 +128,7 @@ export default function Receipt() {
           <body>
             <div class="center">
               ${company?.logo ? `<img src="${API_ORIGIN}/storage/${company.logo}" class="logo" />` : ""}
-              <h1>${company?.name || "Geo Medical Store"}</h1>
+              <h1>${company?.name || "Wholesale Retail"}</h1>
               <p>${company?.address || ""}<br>Phone: ${company?.phone || ""}</p>
             </div>
             <div class="meta">
@@ -131,9 +138,15 @@ export default function Receipt() {
             </div>
             <table>
               <thead>
-                <tr><th>Item</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Amount</th></tr>
+                <tr><th>Product</th><th style="text-align:right;">Price</th><th style="text-align:center;">Qty</th><th style="text-align:right;">Value</th></tr>
               </thead>
               <tbody>${itemsRows}</tbody>
+              <tfoot>
+                <tr>
+                  <td colspan="3" style="padding:12px 8px; border-top:2px solid #0F2B5B; font-weight:700;">Total items</td>
+                  <td style="padding:12px 8px; border-top:2px solid #0F2B5B; text-align:right; font-weight:700;">${totalItemsCount}</td>
+                </tr>
+              </tfoot>
             </table>
             <div class="row"><span>Subtotal</span><span>Rs ${subtotal}</span></div>
             <div class="row"><span>Tax</span><span>Rs ${tax}</span></div>
@@ -190,7 +203,7 @@ export default function Receipt() {
                 </View>
               )}
               <Text style={styles.companyName}>
-                {company?.name || "Geo Medical Store"}
+                {company?.name || "Wholesale Retail"}
               </Text>
               {company?.address ? (
                 <Text style={styles.companyInfo}>{company.address}</Text>
@@ -213,14 +226,15 @@ export default function Receipt() {
             </View>
 
             <View style={styles.tableHead}>
-              <Text style={[styles.col1, styles.tableHeadTxt]}>ITEM</Text>
-              <Text style={[styles.col2, styles.tableHeadTxt]}>QTY</Text>
-              <Text style={[styles.col3, styles.tableHeadTxt]}>AMOUNT</Text>
+              <Text style={[styles.col1, styles.tableHeadTxt]}>PRODUCT</Text>
+              <Text style={[styles.col2, styles.tableHeadTxt]}>PRICE</Text>
+              <Text style={[styles.col3, styles.tableHeadTxt]}>QTY</Text>
+              <Text style={[styles.col4, styles.tableHeadTxt]}>VALUE</Text>
             </View>
 
             {cart.map((item, i) => {
-              const qty = item.qty || item.quantity || 1;
-              const price = item.product?.selling_price || item.price || 0;
+              const qty = Number(item.qty ?? item.quantity ?? 1);
+              const price = Number(item.product?.selling_price ?? item.price ?? 0);
               return (
                 <View
                   key={i}
@@ -235,13 +249,21 @@ export default function Receipt() {
                   <Text numberOfLines={2} style={[styles.col1, styles.itemName]}>
                     {item.product?.product_name || item.name || "Item"}
                   </Text>
-                  <Text style={[styles.col2, styles.itemQty]}>×{qty}</Text>
-                  <Text style={[styles.col3, styles.itemAmt]}>
+                  <Text style={[styles.col2, styles.itemPrice]}>
+                    {formatCurrency(price)}
+                  </Text>
+                  <Text style={[styles.col3, styles.itemQty]}>{qty}</Text>
+                  <Text style={[styles.col4, styles.itemAmt]}>
                     {formatCurrency(qty * price)}
                   </Text>
                 </View>
               );
             })}
+
+            <View style={styles.itemCountRow}>
+              <Text style={styles.itemCountLabel}>Total items</Text>
+              <Text style={styles.itemCountValue}>{totalItemsCount}</Text>
+            </View>
 
             <View style={styles.dashedLine} />
 
@@ -259,7 +281,7 @@ export default function Receipt() {
 
             <View style={styles.footerBox}>
               <Text style={styles.footerTitle}>Thank you for your business!</Text>
-              <Text style={styles.footerSub}>Geo Medical Store · Official Invoice</Text>
+              <Text style={styles.footerSub}>Wholesale Retail · Official Invoice</Text>
             </View>
           </View>
         </ViewShot>
@@ -364,12 +386,24 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     marginHorizontal: 20,
   },
-  col1: { flex: 2.2 },
-  col2: { flex: 0.7, textAlign: "center" },
-  col3: { flex: 1.2, textAlign: "right" },
-  itemName: { fontSize: 13.5, fontWeight: "600", color: "#0E1A30" },
-  itemQty: { fontSize: 12.5, fontWeight: "700", color: "#64748B" },
-  itemAmt: { fontSize: 13.5, fontWeight: "700", color: "#0E1A30", fontVariant: ["tabular-nums"] },
+  col1: { flex: 1.7 },
+  col2: { flex: 0.95, textAlign: "right" },
+  col3: { flex: 0.48, textAlign: "center" },
+  col4: { flex: 1.05, textAlign: "right" },
+  itemName: { fontSize: 12.5, fontWeight: "600", color: "#0E1A30" },
+  itemPrice: { fontSize: 10.5, fontWeight: "600", color: "#47536B" },
+  itemQty: { fontSize: 11.5, fontWeight: "700", color: "#64748B" },
+  itemAmt: { fontSize: 11.5, fontWeight: "700", color: "#0E1A30", fontVariant: ["tabular-nums"] },
+  itemCountRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginHorizontal: 18,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#D8E0EB",
+  },
+  itemCountLabel: { fontSize: 12, fontWeight: "700", color: "#47536B" },
+  itemCountValue: { fontSize: 12, fontWeight: "800", color: "#0E1A30", fontVariant: ["tabular-nums"] },
   dashedLine: {
     marginVertical: 14,
     marginHorizontal: 18,

@@ -185,7 +185,6 @@ export default function AccountScreen() {
             style={styles.profileStrip}
           >
             <View style={styles.profileStripOrb} />
-            <Text style={styles.stripLabel}>GEO MEDICAL STORE</Text>
             <StatusBadge
               label={(user?.role || "OWNER").toUpperCase()}
               tone="gold"
@@ -204,47 +203,29 @@ export default function AccountScreen() {
                   {user?.email || "Owner account"}
                 </Text>
               </View>
-            </View>
-
-            <Pressable
-              onPress={() => setModalVisible(true)}
-              style={({ pressed }) => [
-                styles.editBtn,
-                { backgroundColor: colors.primarySoft, borderColor: colors.border },
-                pressed && styles.pressed,
-              ]}
-            >
-              <AppIcon
-                name="pencil-outline"
-                size={16}
-                color={isDark ? colors.goldStrong : colors.primary}
-              />
-              <Text
-                style={[
-                  styles.editBtnText,
-                  { color: isDark ? colors.goldStrong : colors.primary },
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit profile"
+                onPress={() => setModalVisible(true)}
+                style={({ pressed }) => [
+                  styles.editIconBtn,
+                  { backgroundColor: colors.primarySoft, borderColor: colors.border },
+                  pressed && styles.pressed,
                 ]}
               >
-                Edit profile details
-              </Text>
-              <AppIcon
-                name="chevron-right"
-                size={16}
-                color={isDark ? colors.goldStrong : colors.primary}
-              />
-            </Pressable>
+                <AppIcon
+                  name="pencil-outline"
+                  size={17}
+                  color={isDark ? colors.goldStrong : colors.primary}
+                />
+              </Pressable>
+            </View>
           </View>
         </View>
 
         {/* Appearance Picker */}
         <SectionHeader title="Appearance" meta="Theme mode" style={{ marginTop: 24 }} />
-        <View
-          style={[
-            styles.themePicker,
-            shadow.sm,
-            { backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        >
+        <View style={styles.themePicker}>
           {themeChoices.map((item) => {
             const active = preference === item.id;
             return (
@@ -255,8 +236,17 @@ export default function AccountScreen() {
                 onPress={() => void setPreference(item.id)}
                 style={[
                   styles.themeOption,
-                  active && {
-                    backgroundColor: isDark ? colors.goldSoft : colors.primary,
+                  {
+                    backgroundColor: active
+                      ? isDark
+                        ? colors.goldSoft
+                        : colors.primarySoft
+                      : colors.surface,
+                    borderColor: active
+                      ? isDark
+                        ? colors.goldBorder
+                        : colors.primary
+                      : colors.border,
                   },
                 ]}
               >
@@ -267,7 +257,7 @@ export default function AccountScreen() {
                     active
                       ? isDark
                         ? colors.goldStrong
-                        : "#FFFFFF"
+                        : colors.primary
                       : colors.muted
                   }
                 />
@@ -278,13 +268,14 @@ export default function AccountScreen() {
                       color: active
                         ? isDark
                           ? colors.goldStrong
-                          : "#FFFFFF"
+                          : colors.primary
                         : colors.textSecondary,
                     },
                   ]}
                 >
                   {item.label}
                 </Text>
+                {active && <View style={[styles.themeSelectedDot, { backgroundColor: isDark ? colors.goldStrong : colors.primary }]} />}
               </Pressable>
             );
           })}
@@ -461,34 +452,30 @@ const styles = StyleSheet.create({
   identity: { flexDirection: "row", alignItems: "center", gap: 14 },
   name: { fontSize: 18, fontWeight: "800", letterSpacing: -0.3 },
   email: { fontSize: 12.5, marginTop: 3 },
-  editBtn: {
-    marginTop: 16,
-    height: 44,
+  editIconBtn: {
+    width: 40,
+    height: 40,
     borderRadius: 13,
     borderWidth: 1,
-    flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
-    gap: 8,
+    justifyContent: "center",
   },
-  editBtnText: { flex: 1, fontSize: 13, fontWeight: "700" },
   themePicker: {
-    padding: 5,
     flexDirection: "row",
-    gap: 5,
-    borderRadius: 16,
-    borderWidth: 1,
+    gap: 8,
   },
   themeOption: {
     flex: 1,
-    height: 44,
-    borderRadius: 12,
-    flexDirection: "row",
+    minHeight: 72,
+    borderRadius: 15,
+    borderWidth: 1,
+    flexDirection: "column",
     justifyContent: "center",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
   },
-  themeLabel: { fontSize: 12, fontWeight: "700" },
+  themeLabel: { fontSize: 11.5, fontWeight: "700" },
+  themeSelectedDot: { position: "absolute", top: 7, right: 7, width: 6, height: 6, borderRadius: 3 },
   toolList: { borderRadius: 20, borderWidth: 1, overflow: "hidden" },
   toolRow: {
     minHeight: 62,

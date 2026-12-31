@@ -5,6 +5,7 @@ import AppIcon from "./AppIcon";
 
 export default function InputField({
   label,
+  required = false,
   placeholder,
   secure = false,
   iconLeft,
@@ -18,7 +19,12 @@ export default function InputField({
 
   return (
     <View style={[styles.fieldWrapper, style]}>
-      {label ? <Text style={[styles.label, { color: colors.text }]}>{label}</Text> : null}
+      {label ? (
+        <Text style={[styles.label, { color: colors.text }]}>
+          {label}
+          {required ? <Text style={styles.required}> *</Text> : null}
+        </Text>
+      ) : null}
 
       <View
         style={[
@@ -77,6 +83,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginLeft: 2,
   },
+  required: { color: "#DC2626", fontWeight: "800" },
   inputContainer: {
     flexDirection: "row",
     alignItems: "center",

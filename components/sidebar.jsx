@@ -191,7 +191,7 @@ export default function Sidebar({ isOpen, onClose }) {
                   {user?.name || user?.username || "Store Manager"}
                 </Text>
                 <Text numberOfLines={1} style={styles.userRole}>
-                  {user?.email || user?.role || "Signed in"}
+                  {user?.role || "Signed in"}
                 </Text>
               </View>
             </View>
@@ -250,7 +250,9 @@ export default function Sidebar({ isOpen, onClose }) {
                 style={({ pressed }) => [styles.logoutBtn, pressed && { opacity: 0.8 }]}
               >
                 <AppIcon name="logout" size={18} color="#FCA5A5" />
-                <Text style={styles.logoutText}>Sign out</Text>
+                <Text numberOfLines={1} style={styles.logoutText}>
+                  {user?.email || "Signed in"}
+                </Text>
               </Pressable>
               <Text style={styles.version}>Wholesale Retail · v1.0</Text>
             </View>
@@ -413,9 +415,10 @@ const styles = StyleSheet.create({
   logoutBtn: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "flex-start",
     gap: 8,
-    height: 46,
+    minHeight: 46,
+    paddingHorizontal: 14,
     borderRadius: 14,
     backgroundColor: "rgba(248,113,113,0.14)",
     borderWidth: 1,
@@ -425,6 +428,7 @@ const styles = StyleSheet.create({
     color: "#FCA5A5",
     fontSize: 14,
     fontWeight: "700",
+    flex: 1,
   },
   version: {
     textAlign: "center",

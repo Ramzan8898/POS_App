@@ -19,6 +19,8 @@ import Header from "../../../components/header";
 import InputField from "../../../components/input";
 import { LoadingState, PrimaryButton } from "../../../components/ui";
 import { API_ROOT } from "../../../lib/config.js";
+import { cloudList, saveCloudEmployee } from "../../../lib/cloud-data";
+import { firebaseConfigured } from "../../../lib/firebase";
 import { useAppTheme } from "../../../lib/theme";
 
 const BASE_URL = API_ROOT;
@@ -41,6 +43,19 @@ export default function EditEmployee() {
 
   const fetchEmployee = useCallback(async () => {
     try {
+      if (firebaseConfigured) {
+        const employee = (await cloudList("employees")).find(
+          (row) => String(row.id) === String(id)
+        );
+        if (!employee) throw new Error("Employee no longer exists.");
+        setName(employee.name || "");
+        setPhone(employee.phone || "");
+        setSalary(String(employee.salary || ""));
+        setAddress(employee.address || "");
+        setExistingPhoto(employee.photo || null);
+        return;
+      }
+
       const token = await AsyncStorage.getItem("token");
       const res = await fetch(`${BASE_URL}/employee/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -57,7 +72,7 @@ export default function EditEmployee() {
       );
     } catch (err) {
       console.log("Fetch Error:", err);
-      Alert.alert("Error", "Unable to fetch employee");
+      Alert.alert("Could not load employee", err.message || "Unable to fetch employee.");
     } finally {
       setLoading(false);
     }
@@ -81,6 +96,13 @@ export default function EditEmployee() {
 
     try {
       setSaving(true);
+      if (firebaseConfigured) {
+        await saveCloudEmployee({ name, phone, salary, address, photo }, id);
+        Alert.alert("Success", "Employee updated successfully!");
+        router.back();
+        return;
+      }
+
       const token = await AsyncStorage.getItem("token");
 
       const form = new FormData();
@@ -111,7 +133,7 @@ export default function EditEmployee() {
       }
     } catch (err) {
       console.log("Update Error:", err);
-      Alert.alert("Error", "Update failed");
+      Alert.alert("Could not update employee", err.message || "Update failed.");
     } finally {
       setSaving(false);
     }
@@ -131,7 +153,7 @@ export default function EditEmployee() {
       <Header title="Edit Employee" showBack />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -168,6 +190,7 @@ export default function EditEmployee() {
 
             <InputField
               label="Full Name"
+              required
               value={name}
               onChangeText={setName}
               placeholder="Employee name"
@@ -175,6 +198,7 @@ export default function EditEmployee() {
             />
             <InputField
               label="Phone Number"
+              required
               value={phone}
               onChangeText={setPhone}
               placeholder="03XX-XXXXXXX"

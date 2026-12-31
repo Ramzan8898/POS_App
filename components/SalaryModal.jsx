@@ -28,7 +28,7 @@ export default function SalaryModal({ visible, data, onClose, onSave }) {
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={styles.root}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
@@ -54,6 +54,7 @@ export default function SalaryModal({ visible, data, onClose, onSave }) {
 
             <InputField
               label="Paid Amount (Rs)"
+              required
               keyboardType="numeric"
               value={paid}
               onChangeText={setPaid}

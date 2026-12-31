@@ -298,7 +298,7 @@ export default function SalaryScreen() {
       >
         <KeyboardAvoidingView
           style={styles.modalRoot}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
           <Pressable
             style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay }]}
@@ -327,6 +327,7 @@ export default function SalaryScreen() {
 
             <InputField
               label="Amount to Pay (Rs)"
+              required
               placeholder="Enter amount"
               keyboardType="numeric"
               value={partialAmount}
