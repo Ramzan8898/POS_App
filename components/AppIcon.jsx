@@ -45,6 +45,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Settings,
   Search,
   Share2,
   Shield,
@@ -69,6 +70,7 @@ import {
 } from "lucide-react-native";
 
 const icons = {
+  "cog-outline": Settings,
   account: UserRound,
   "account-circle-outline": CircleUserRound,
   "account-group": UsersRound,

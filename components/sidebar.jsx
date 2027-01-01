@@ -7,6 +7,7 @@ import {
   Animated,
   Dimensions,
   Easing,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -20,6 +21,7 @@ import { firebaseAuth, firebaseConfigured } from "../lib/firebase";
 import { useAppTheme } from "../lib/theme";
 import AppIcon from "./AppIcon";
 import BrandEmblem from "./BrandEmblem";
+import { loadCompany } from "../lib/company-settings";
 
 const { width } = Dimensions.get("window");
 const DRAWER_WIDTH = Math.min(width * 0.8, 316);
@@ -49,6 +51,7 @@ const NAV_SECTIONS = [
       { title: "Salary", icon: "cash-multiple", route: "/salary", match: "/salary" },
       { title: "Roles", icon: "shield-check-outline", route: "/roles", match: "/roles" },
       { title: "Users", icon: "account-circle-outline", route: "/users", match: "/users" },
+      { title: "Settings", icon: "cog-outline", route: "/settings", match: "/settings" },
       { title: "Backup", icon: "cloud-upload-outline", route: "/databasebackup", match: "/databasebackup" },
     ],
   },
@@ -64,9 +67,11 @@ export default function Sidebar({ isOpen, onClose }) {
   const [fadeAnim] = useState(() => new Animated.Value(0));
   const [rendered, setRendered] = useState(isOpen);
   const [user, setUser] = useState(null);
+  const [company, setCompany] = useState(null);
 
   useEffect(() => {
     if (isOpen) {
+      if (firebaseConfigured) void loadCompany().then(setCompany).catch(() => {});
       const showTimer = setTimeout(() => setRendered(true), 0);
       AsyncStorage.getItem("user").then((raw) => {
         if (raw) {
@@ -168,11 +173,11 @@ export default function Sidebar({ isOpen, onClose }) {
             {/* Brand Header */}
             <View style={styles.brandRow}>
               <View style={styles.emblemBox}>
-                <BrandEmblem size={32} />
+                {company?.logo ? <Image source={{ uri: company.logo }} style={{ width: 32, height: 32, resizeMode: "contain" }} /> : <BrandEmblem size={32} />}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.brandTitle}>Wholesale Retail</Text>
-                <Text style={styles.brandSub}>BUSINESS SUITE</Text>
+                <Text style={styles.brandTitle} numberOfLines={1}>{company?.name || "Wholesale Retail"}</Text>
+                <Text style={styles.brandSub}>{company?.industry || "BUSINESS SUITE"}</Text>
               </View>
               <Pressable onPress={onClose} hitSlop={10} style={styles.closeBtn}>
                 <AppIcon name="close" size={18} color="#D8E2F2" />

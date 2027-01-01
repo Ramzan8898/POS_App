@@ -39,6 +39,7 @@ function AppNavigator() {
         <Stack.Screen name="attendence/index" />
         <Stack.Screen name="roles/index" />
         <Stack.Screen name="users/index" />
+        <Stack.Screen name="settings/index" />
         <Stack.Screen name="orders/index" />
         <Stack.Screen name="receipt/index" />
         <Stack.Screen name="databasebackup/index" />

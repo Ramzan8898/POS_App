@@ -13,6 +13,8 @@ import Header from "../../components/header";
 import { PrimaryButton, StatusBadge } from "../../components/ui";
 import { API_ORIGIN, API_ROOT } from "../../lib/config.js";
 import { formatCurrency, useAppTheme } from "../../lib/theme";
+import { loadCompany } from "../../lib/company-settings";
+import { firebaseConfigured } from "../../lib/firebase";
 
 export default function Receipt() {
   const params = useLocalSearchParams();
@@ -46,6 +48,10 @@ export default function Receipt() {
   useEffect(() => {
     const fetchCompany = async () => {
       try {
+        if (firebaseConfigured) {
+          setCompany(await loadCompany());
+          return;
+        }
         const token = await AsyncStorage.getItem("token");
         const res = await fetch(`${API_ROOT}/company`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -194,7 +200,7 @@ export default function Receipt() {
             <View style={styles.brandBlock}>
               {company?.logo ? (
                 <Image
-                  source={{ uri: `${API_ORIGIN}/storage/${company.logo}` }}
+                  source={{ uri: company.logo.startsWith("data:") ? company.logo : `${API_ORIGIN}/storage/${company.logo}` }}
                   style={styles.companyLogo}
                 />
               ) : (
