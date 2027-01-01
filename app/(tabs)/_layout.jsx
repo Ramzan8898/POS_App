@@ -16,146 +16,76 @@ import { useAppTheme } from "../../lib/theme";
 const TAB_CONFIG = {
   index: { label: "Home", icon: "view-dashboard-outline" },
   pos: { label: "Sale", icon: "cart-plus" },
+  invoices: { label: "Orders", icon: "receipt-text-outline" },
   profile: { label: "Account", icon: "account-circle-outline" },
 };
 
-const DOCK_PADDING = 7;
-const CIRCLE_SIZE = 52;
-const HALO_PAD = 4;
-const HALO_SIZE = CIRCLE_SIZE + HALO_PAD * 2;
-
 function TabIconButton({ meta, isFocused, onPress, onLongPress, activeLabel }) {
+  const { colors } = useAppTheme();
   const [popAnim] = useState(() => new Animated.Value(isFocused ? 1 : 0));
 
   useEffect(() => {
-    Animated.spring(popAnim, {
+    const animation = Animated.spring(popAnim, {
       toValue: isFocused ? 1 : 0,
       speed: 20,
-      bounciness: isFocused ? 10 : 0,
+      bounciness: 5,
       useNativeDriver: true,
-    }).start();
+    });
+    animation.start();
+    return () => animation.stop();
   }, [isFocused, popAnim]);
 
-  const scale = popAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
-  const translateY = popAnim.interpolate({ inputRange: [0, 1], outputRange: [0, -0.5] });
+  const scale = popAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
+  const iconColor = isFocused ? "#0B1F44" : "#D7E1F1";
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={isFocused ? { selected: true } : {}}
+      accessibilityState={{ selected: isFocused }}
       accessibilityLabel={activeLabel}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [
-        styles.tabSlotBtn,
-        pressed && !isFocused && { opacity: 0.65 },
-      ]}
+      style={({ pressed }) => [styles.tabSlotBtn, pressed && { opacity: 0.7 }]}
     >
-      <Animated.View style={{ transform: [{ scale }, { translateY }] }}>
-        <AppIcon
-          name={meta.icon}
-          size={23}
-          color={isFocused ? "#0B2450" : "rgba(218,229,248,0.68)"}
-          strokeWidth={isFocused ? 2.35 : 1.85}
-        />
+      <Animated.View style={[
+        styles.iconDisc,
+        isFocused && { overflow: "hidden" },
+        { transform: [{ scale }] },
+      ]}>
+        {isFocused ? (
+          <LinearGradient
+            colors={[colors.champagne, colors.gold]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.activeFill}
+          >
+            <AppIcon name={meta.icon} size={25} color={iconColor} strokeWidth={2.2} />
+          </LinearGradient>
+        ) : (
+          <AppIcon name={meta.icon} size={23} color={iconColor} strokeWidth={1.8} />
+        )}
       </Animated.View>
     </Pressable>
   );
 }
 
 function PremiumTabBar({ state, descriptors, emitter, navigateToTab, navigation }) {
-  const { isDark } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const bottomOffset = Math.max(insets.bottom, 12);
-
-  const [dockWidth, setDockWidth] = useState(0);
-  const [activeIndexAnim] = useState(() => new Animated.Value(state.index));
-
-  useEffect(() => {
-    Animated.spring(activeIndexAnim, {
-      toValue: state.index,
-      speed: 17,
-      bounciness: 8,
-      useNativeDriver: true,
-    }).start();
-  }, [state.index, activeIndexAnim]);
-
-  const tabCount = state.routes.length;
-  const innerWidth = Math.max(dockWidth - DOCK_PADDING * 2, 0);
-  const slotWidth = innerWidth > 0 ? innerWidth / tabCount : 0;
-  const haloOffset = slotWidth > 0 ? (slotWidth - HALO_SIZE) / 2 : 0;
-
-  const translateX = activeIndexAnim.interpolate({
-    inputRange: state.routes.map((_, i) => i),
-    outputRange: state.routes.map((_, i) => i * slotWidth + haloOffset),
-  });
 
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.wrapper, { bottom: bottomOffset }]}
-    >
-      <View
-        onLayout={(e) => setDockWidth(e.nativeEvent.layout.width)}
-        style={[
-          styles.dockShadow,
-          {
-            shadowOpacity: isDark ? 0.58 : 0.34,
-          },
-        ]}
-      >
+    <View pointerEvents="box-none" style={styles.wrapper}>
+      <View style={[styles.dockShadow, {
+        backgroundColor: colors.heroStart,
+        paddingBottom: Math.max(insets.bottom, 8),
+        shadowOpacity: isDark ? 0.45 : 0.22,
+      }]}>
         <LinearGradient
-          colors={
-            isDark
-              ? ["#14274B", "#0C1A34", "#081225"]
-              : ["#133266", "#0D244D", "#081733"]
-          }
+          colors={[colors.heroStart, colors.heroEnd]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={[
-            styles.dock,
-            {
-              borderColor: isDark
-                ? "rgba(245,216,132,0.32)"
-                : "rgba(245,216,132,0.28)",
-            },
-          ]}
+          style={styles.dock}
         >
-          {/* Subtle metallic top sheen highlight */}
-          <LinearGradient
-            colors={[
-              "rgba(159,197,255,0)",
-              "rgba(191,219,255,0.5)",
-              "rgba(159,197,255,0)",
-            ]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.topSheen}
-          />
-
-          {/* Sliding cool-blue active indicator */}
-          {slotWidth > 0 && (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.haloWrap,
-                { transform: [{ translateX }] },
-              ]}
-            >
-              <View style={styles.haloRing}>
-                <LinearGradient
-                  colors={["#DCEBFF", "#A9CBFF", "#78A9EF"]}
-                  start={{ x: 0.15, y: 0 }}
-                  end={{ x: 0.85, y: 1 }}
-                  style={styles.activeCircle}
-                >
-                  <View style={styles.activeGloss} />
-                </LinearGradient>
-              </View>
-            </Animated.View>
-          )}
-
-          {/* Equal-width icon-only tab buttons */}
           {state.routes.map((route, index) => {
             const { options } = descriptors[route.key];
             const isFocused = state.index === index;
@@ -163,13 +93,11 @@ function PremiumTabBar({ state, descriptors, emitter, navigateToTab, navigation 
               label: options.title || route.name,
               icon: "view-dashboard-outline",
             };
-
             const onPress = () => {
               if (Platform.OS !== "web") {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
               }
-              const eventEmitter = emitter || navigation;
-              const event = eventEmitter?.emit?.({
+              const event = (emitter || navigation)?.emit?.({
                 type: "tabPress",
                 target: route.key,
                 canPreventDefault: true,
@@ -182,22 +110,13 @@ function PremiumTabBar({ state, descriptors, emitter, navigateToTab, navigation 
                 }
               }
             };
-
-            const onLongPress = () => {
-              const eventEmitter = emitter || navigation;
-              eventEmitter?.emit?.({
-                type: "tabLongPress",
-                target: route.key,
-              });
-            };
-
             return (
               <TabIconButton
                 key={route.key}
                 meta={meta}
                 isFocused={isFocused}
                 onPress={onPress}
-                onLongPress={onLongPress}
+                onLongPress={() => (emitter || navigation)?.emit?.({ type: "tabLongPress", target: route.key })}
                 activeLabel={options.tabBarAccessibilityLabel || meta.label}
               />
             );
@@ -218,82 +137,31 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="index" options={{ title: "Home" }} />
       <Tabs.Screen name="pos" options={{ title: "Sale" }} />
+      <Tabs.Screen name="invoices" options={{ title: "Orders" }} />
       <Tabs.Screen name="profile" options={{ title: "Account" }} />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    position: "absolute",
-    left: 18,
-    right: 18,
-  },
+  wrapper: { position: "absolute", left: 0, right: 0, bottom: 0 },
   dockShadow: {
-    width: "100%",
-    borderRadius: 999,
-    shadowColor: "#040B1A",
-    shadowOffset: { width: 0, height: 14 },
-    shadowRadius: 26,
-    elevation: 20,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    shadowColor: "#0A1D40",
+    shadowOffset: { width: 0, height: -4 },
+    shadowRadius: 12,
+    elevation: 14,
   },
   dock: {
-    width: "100%",
-    height: CIRCLE_SIZE + DOCK_PADDING * 2,
-    borderRadius: 999,
-    borderWidth: 1,
-    padding: DOCK_PADDING,
+    height: 64,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
-    position: "relative",
-    overflow: "hidden",
   },
-  topSheen: {
-    position: "absolute",
-    top: 0,
-    left: 36,
-    right: 36,
-    height: 1.5,
-  },
-  haloWrap: {
-    position: "absolute",
-    top: (CIRCLE_SIZE + DOCK_PADDING * 2 - HALO_SIZE) / 2,
-    left: DOCK_PADDING,
-    width: HALO_SIZE,
-    height: HALO_SIZE,
-  },
-  haloRing: {
-    flex: 1,
-    padding: HALO_PAD,
-    borderRadius: HALO_SIZE / 2,
-    backgroundColor: "rgba(151,190,247,0.2)",
-    borderWidth: 1,
-    borderColor: "rgba(191,219,255,0.45)",
-  },
-  activeCircle: {
-    flex: 1,
-    borderRadius: CIRCLE_SIZE / 2,
-    overflow: "hidden",
-    shadowColor: "#9EC5FF",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  activeGloss: {
-    position: "absolute",
-    top: 2,
-    left: 10,
-    right: 10,
-    height: 10,
-    borderRadius: 8,
-    backgroundColor: "rgba(255,255,255,0.28)",
-  },
-  tabSlotBtn: {
-    flex: 1,
-    height: "100%",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 1,
-  },
+  tabSlotBtn: { flex: 1, height: "100%", alignItems: "center", justifyContent: "center" },
+  iconDisc: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  activeFill: { flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
 });

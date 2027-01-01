@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import AppIcon from "./AppIcon";
+import { LoadingSkeleton } from "./Shimmer";
 import { getInitials, resolveMediaUrl, useAppTheme } from "../lib/theme";
 
 export function SurfaceCard({ children, style, padded = true, elevated = true }) {
@@ -316,11 +317,9 @@ export function EmptyState({ icon = "package-variant", title, message, actionLab
 export function LoadingState({ label = "Loading..." }) {
   const { colors } = useAppTheme();
   return (
-    <View style={[styles.loadingWrap, { backgroundColor: colors.canvas }]}>
-      <View style={[styles.loadingBadge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <ActivityIndicator size="small" color={colors.primary} />
-        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>{label}</Text>
-      </View>
+    <View style={[styles.loadingWrap, { backgroundColor: colors.canvas }]} accessibilityRole="progressbar" accessibilityLabel={label}>
+      <Text style={[styles.loadingText, { color: colors.textSecondary, marginBottom: 16 }]}>{label}</Text>
+      <LoadingSkeleton />
     </View>
   );
 }

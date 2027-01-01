@@ -27,6 +27,8 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+/check*.png
+/pos-*.png
 
 # macOS
 .DS_Store

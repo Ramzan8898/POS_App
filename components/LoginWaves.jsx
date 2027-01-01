@@ -1,9 +1,9 @@
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 
-export function FormWaves({ colors, compact = false }) {
+export function FormWaves({ colors }) {
   return (
-    <View pointerEvents="none" style={[styles.background, compact && styles.compact]}>
+    <View pointerEvents="none" style={styles.background}>
       <Svg width="100%" height="100%" viewBox="0 0 400 800" preserveAspectRatio="none">
         <Defs>
           <LinearGradient id="blueWash" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -26,6 +26,5 @@ export function FormWaves({ colors, compact = false }) {
 }
 
 const styles = StyleSheet.create({
-  compact: { opacity: 0.16 },
   background: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, overflow: "hidden" },
 });

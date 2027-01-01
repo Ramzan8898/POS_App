@@ -28,7 +28,7 @@ import { formatCurrency, useAppTheme } from "../../lib/theme";
 
 const ORDER_URL = `${API_ROOT}/orders`;
 
-export default function Orders() {
+export default function Orders({ embedded = false }) {
   const router = useRouter();
   const { colors, isDark, shadow } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -249,7 +249,7 @@ export default function Orders() {
           }
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: Math.max(insets.bottom, 16) + 92 },
+            { paddingBottom: Math.max(insets.bottom, 16) + (embedded ? 164 : 92) },
           ]}
           ListEmptyComponent={
             <EmptyState
@@ -371,7 +371,7 @@ export default function Orders() {
       <View
         style={[
           styles.fabWrap,
-          { bottom: Math.max(insets.bottom, 16) + 8 },
+          { bottom: Math.max(insets.bottom, 16) + (embedded ? 82 : 8) },
         ]}
       >
         <PrimaryButton

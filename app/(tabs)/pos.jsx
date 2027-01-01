@@ -21,6 +21,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AppIcon from "../../components/AppIcon";
+import { LoadingSkeleton } from "../../components/Shimmer";
 import AddCustomer from "../../components/AddCustomer";
 import Header from "../../components/header";
 import {
@@ -527,11 +528,11 @@ export default function POSScreen() {
 
         {/* PRODUCT LIST */}
         {loading ? (
-          <View style={styles.inlineLoader}>
-            <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={[styles.inlineLoaderText, { color: colors.textSecondary }]}>
+          <View accessibilityRole="progressbar" accessibilityLabel="Loading catalog">
+            <Text style={[styles.inlineLoaderText, { color: colors.textSecondary, marginBottom: 12 }]}>
               Loading catalog...
             </Text>
+            <LoadingSkeleton />
           </View>
         ) : filtered.length === 0 ? (
           <View

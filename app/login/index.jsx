@@ -5,8 +5,8 @@ import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Keyboard,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -19,10 +19,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import AppIcon from "../../components/AppIcon";
 import BrandEmblem from "../../components/BrandEmblem";
 import { FormWaves } from "../../components/LoginWaves";
+import { cloudLogin, cloudRegister } from "../../lib/cloud-data";
 import { API_ROOT } from "../../lib/config.js";
-import { useAppTheme } from "../../lib/theme";
-import { cloudLogin, cloudRegister, cloudResetPassword } from "../../lib/cloud-data";
 import { firebaseConfigured } from "../../lib/firebase";
+import { useAppTheme } from "../../lib/theme";
 
 const API_URL = `${API_ROOT}/login`;
 
@@ -32,7 +32,6 @@ export default function LoginScreen() {
   const { colors, isDark } = useAppTheme();
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -58,7 +57,6 @@ export default function LoginScreen() {
       try {
         const session = await cloudRegister({
           name: name.trim(),
-          username: username.trim(),
           email: email.trim(),
           password,
         });
@@ -111,29 +109,13 @@ export default function LoginScreen() {
     }
   };
 
-  const handleResetPassword = async () => {
-    const target = email.trim();
-    if (!/^\S+@\S+\.\S+$/.test(target)) {
-      return Alert.alert("Enter your email", "Type your email address first so we can send a reset link.");
-    }
-    setResetBusy(true);
-    try {
-      await cloudResetPassword(target);
-      Alert.alert("Reset link sent", `Check ${target} for instructions to reset your password.`);
-    } catch (error) {
-      Alert.alert("Could not send reset email", error.message || "Please try again.");
-    } finally {
-      setResetBusy(false);
-    }
-  };
-
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <FormWaves colors={colors} compact={isSignup} />
+        <FormWaves colors={colors} />
         <ScrollView
           ref={scrollRef}
           style={styles.scrollView}
@@ -144,281 +126,220 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator
         >
           <View style={styles.authContent}>
-          <View style={styles.logoArea}>
-            <BrandEmblem size={60} navyColor={isDark ? "#FFFFFF" : colors.primary} curveColor={colors.champagne} />
-            <Text style={[styles.logoLabel, { color: colors.text }]}>Wholesale Retail</Text>
-          </View>
-          <View style={styles.form}>
-            <Text style={[styles.formEyebrow, { color: colors.goldText }]}>ACCOUNT ACCESS</Text>
-            <Text style={[styles.heading, { color: colors.text }]}>
-              {isSignup ? "Create your account" : "Welcome back!"}
-            </Text>
-            <Text style={[styles.description, { color: colors.textSecondary }]}>
-              {firebaseConfigured
-                ? isSignup
-                  ? "Use the same email and password to sign in on desktop and mobile."
-                  : "Sign in to continue to your business workspace."
-                : "Sign in with your store account."}
-            </Text>
-
-            {isSignup && (
-              <>
-                <Text style={[styles.label, { color: colors.text }]}>
-                  Full name<Text style={styles.required}> *</Text>
-                </Text>
-                <View
-                  style={[
-                    styles.inputWrap,
-                    {
-                      backgroundColor: colors.surfaceAlt,
-                      borderColor:
-                        focusedField === "name"
-                          ? isDark
-                            ? colors.gold
-                            : colors.primary
-                          : colors.border,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="user"
-                    size={18}
-                    color={focusedField === "name" ? colors.primary : colors.muted}
-                  />
-                  <TextInput
-                    style={[styles.input, { color: colors.text }]}
-                    value={name}
-                    onChangeText={setName}
-                    onFocus={() => setFocusedField("name")}
-                    onBlur={() => setFocusedField(null)}
-                    placeholder="Your full name"
-                    placeholderTextColor={colors.muted}
-                    autoCapitalize="words"
-                    returnKeyType="next"
-                  />
-                </View>
-
-                <Text style={[styles.label, { color: colors.text }]}>Username</Text>
-                <View
-                  style={[
-                    styles.inputWrap,
-                    {
-                      backgroundColor: colors.surfaceAlt,
-                      borderColor:
-                        focusedField === "username"
-                          ? isDark
-                            ? colors.gold
-                            : colors.primary
-                          : colors.border,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="account-circle-outline"
-                    size={18}
-                    color={focusedField === "username" ? colors.primary : colors.muted}
-                  />
-                  <TextInput
-                    style={[styles.input, { color: colors.text }]}
-                    value={username}
-                    onChangeText={(v) => setUsername(v.toLowerCase())}
-                    onFocus={() => setFocusedField("username")}
-                    onBlur={() => setFocusedField(null)}
-                    placeholder="Auto-generated if empty"
-                    placeholderTextColor={colors.muted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    returnKeyType="next"
-                  />
-                </View>
-              </>
-            )}
-
-            <Text style={[styles.label, { color: colors.text }]}>
-              Email address<Text style={styles.required}> *</Text>
-            </Text>
-            <View
-              style={[
-                styles.inputWrap,
-                {
-                  backgroundColor: colors.surfaceAlt,
-                  borderColor:
-                    focusedField === "email"
-                      ? isDark
-                        ? colors.gold
-                        : colors.primary
-                      : colors.border,
-                },
-              ]}
-            >
-              <AppIcon
-                name="email-outline"
-                size={18}
-                color={focusedField === "email" ? colors.primary : colors.muted}
-              />
-              <TextInput
-                style={[styles.input, { color: colors.text }]}
-                value={email}
-                onChangeText={setEmail}
-                onFocus={() => setFocusedField("email")}
-                onBlur={() => setFocusedField(null)}
-                placeholder="you@business.com"
-                placeholderTextColor={colors.muted}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                returnKeyType="next"
-              />
+            <View style={styles.logoArea}>
+              <BrandEmblem size={130} navyColor={isDark ? "#FFFFFF" : colors.primary} curveColor={colors.champagne} />
             </View>
-
-            <Text style={[styles.label, { color: colors.text }]}>
-              Password<Text style={styles.required}> *</Text>
-            </Text>
-            <View
-              style={[
-                styles.inputWrap,
-                {
-                  backgroundColor: colors.surfaceAlt,
-                  borderColor:
-                    focusedField === "password"
-                      ? isDark
-                        ? colors.gold
-                        : colors.primary
-                      : colors.border,
-                },
-              ]}
-            >
-              <AppIcon
-                name="lock-outline"
-                size={18}
-                color={focusedField === "password" ? colors.primary : colors.muted}
-              />
-              <TextInput
-                style={[styles.input, { color: colors.text }]}
-                value={password}
-                onChangeText={setPassword}
-                onFocus={() => setFocusedField("password")}
-                onBlur={() => setFocusedField(null)}
-                placeholder={isSignup ? "At least 6 characters" : "Enter your password"}
-                placeholderTextColor={colors.muted}
-                secureTextEntry={!showPassword}
-                returnKeyType={isSignup ? "next" : "go"}
-                onSubmitEditing={isSignup ? undefined : handleSubmit}
-              />
-              <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={10}>
-                <AppIcon
-                  name={showPassword ? "eye-off-outline" : "eye-outline"}
-                  size={18}
-                  color={colors.muted}
-                />
-              </Pressable>
-            </View>
-
-            {isSignup && (
-              <>
-                <Text style={[styles.label, { color: colors.text }]}>
-                  Confirm password<Text style={styles.required}> *</Text>
-                </Text>
-                <View
-                  style={[
-                    styles.inputWrap,
-                    {
-                      backgroundColor: colors.surfaceAlt,
-                      borderColor:
-                        focusedField === "confirm"
-                          ? isDark
-                            ? colors.gold
-                            : colors.primary
-                          : colors.border,
-                    },
-                  ]}
-                >
-                  <AppIcon
-                    name="lock-outline"
-                    size={18}
-                    color={focusedField === "confirm" ? colors.primary : colors.muted}
-                  />
-                  <TextInput
-                    style={[styles.input, { color: colors.text }]}
-                    value={confirmPassword}
-                    onChangeText={setConfirmPassword}
-                    onFocus={() => setFocusedField("confirm")}
-                    onBlur={() => setFocusedField(null)}
-                    placeholder="Repeat your password"
-                    placeholderTextColor={colors.muted}
-                    secureTextEntry={!showPassword}
-                    returnKeyType="go"
-                    onSubmitEditing={handleSubmit}
-                  />
-                </View>
-              </>
-            )}
-
-            {firebaseConfigured && !isSignup && (
-              <Pressable
-                onPress={handleResetPassword}
-                disabled={resetBusy || busy}
-                style={{ alignSelf: "flex-end", marginTop: 10, paddingVertical: 4 }}
-              >
-                <Text style={{ fontSize: 12, fontWeight: "600", color: isDark ? colors.goldStrong : colors.primary }}>
-                  {resetBusy ? "Sending reset email..." : "Forgot password?"}
-                </Text>
-              </Pressable>
-            )}
-
-            <Pressable
-              onPress={handleSubmit}
-              disabled={busy}
-              style={({ pressed }) => [
-                styles.submitWrap,
-                pressed && styles.pressed,
-                busy && styles.disabled,
-              ]}
-            >
-              <LinearGradient
-                colors={isDark ? [colors.champagne, colors.gold] : [colors.heroStart, colors.heroEnd]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.submitGradient}
-              >
-                <View style={styles.submit}>
-                  {busy ? (
-                    <ActivityIndicator color={colors.onPrimary} />
-                  ) : (
-                    <>
-                      <Text style={[styles.submitText, { color: colors.onPrimary }]}>
-                        {isSignup ? "Create account" : "Sign in"}
-                      </Text>
-                      <View style={[styles.submitArrow, { backgroundColor: isDark ? "rgba(8,17,36,0.10)" : "rgba(255,255,255,0.13)" }]}>
-                        <AppIcon name="arrow-right" size={19} color={colors.onPrimary} />
-                      </View>
-                    </>
-                  )}
-                </View>
-              </LinearGradient>
-            </Pressable>
-
-            {firebaseConfigured && (
-              <View style={styles.modePrompt}>
-                <Text style={[styles.modePromptText, { color: colors.textSecondary }]}>
-                  {isSignup ? "Already have an account? " : "New user? "}
-                </Text>
-                <Pressable
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setMode(isSignup ? "login" : "signup");
-                    setConfirmPassword("");
-                    requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false }));
-                  }}
-                  hitSlop={8}
-                >
-                  <Text style={[styles.modePromptLink, { color: isDark ? colors.goldStrong : colors.primary }]}>
-                    {isSignup ? "Sign in" : "Sign up"}
+            <View style={styles.form}>
+              {isSignup && (
+                <>
+                  <Text style={[styles.label, { color: colors.text }]}>
+                    Name<Text style={styles.required}> *</Text>
                   </Text>
+                  <View
+                    style={[
+                      styles.inputWrap,
+                      {
+                        backgroundColor: colors.surfaceAlt,
+                        borderColor:
+                          focusedField === "name"
+                            ? isDark
+                              ? colors.gold
+                              : colors.primary
+                            : colors.border,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name="user"
+                      size={18}
+                      color={focusedField === "name" ? colors.primary : colors.muted}
+                    />
+                    <TextInput
+                      style={[styles.input, { color: colors.text }]}
+                      value={name}
+                      onChangeText={setName}
+                      onFocus={() => setFocusedField("name")}
+                      onBlur={() => setFocusedField(null)}
+                      placeholder="Your full name"
+                      placeholderTextColor={colors.muted}
+                      autoCapitalize="words"
+                      returnKeyType="next"
+                    />
+                  </View>
+
+                </>
+              )}
+
+              <Text style={[styles.label, { color: colors.text }]}>
+                Email<Text style={styles.required}> *</Text>
+              </Text>
+              <View
+                style={[
+                  styles.inputWrap,
+                  {
+                    backgroundColor: colors.surfaceAlt,
+                    borderColor:
+                      focusedField === "email"
+                        ? isDark
+                          ? colors.gold
+                          : colors.primary
+                        : colors.border,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="email-outline"
+                  size={18}
+                  color={focusedField === "email" ? colors.primary : colors.muted}
+                />
+                <TextInput
+                  style={[styles.input, { color: colors.text }]}
+                  value={email}
+                  onChangeText={setEmail}
+                  onFocus={() => setFocusedField("email")}
+                  onBlur={() => setFocusedField(null)}
+                  placeholder="you@business.com"
+                  placeholderTextColor={colors.muted}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="next"
+                />
+              </View>
+
+              <Text style={[styles.label, { color: colors.text }]}>
+                Password<Text style={styles.required}> *</Text>
+              </Text>
+              <View
+                style={[
+                  styles.inputWrap,
+                  {
+                    backgroundColor: colors.surfaceAlt,
+                    borderColor:
+                      focusedField === "password"
+                        ? isDark
+                          ? colors.gold
+                          : colors.primary
+                        : colors.border,
+                  },
+                ]}
+              >
+                <AppIcon
+                  name="lock-outline"
+                  size={18}
+                  color={focusedField === "password" ? colors.primary : colors.muted}
+                />
+                <TextInput
+                  style={[styles.input, { color: colors.text }]}
+                  value={password}
+                  onChangeText={setPassword}
+                  onFocus={() => setFocusedField("password")}
+                  onBlur={() => setFocusedField(null)}
+                  placeholder={isSignup ? "At least 6 characters" : "Enter your password"}
+                  placeholderTextColor={colors.muted}
+                  secureTextEntry={!showPassword}
+                  returnKeyType={isSignup ? "next" : "go"}
+                  onSubmitEditing={isSignup ? undefined : handleSubmit}
+                />
+                <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={10}>
+                  <AppIcon
+                    name={showPassword ? "eye-off-outline" : "eye-outline"}
+                    size={18}
+                    color={colors.muted}
+                  />
                 </Pressable>
               </View>
-            )}
-          </View>
+
+              {isSignup && (
+                <>
+                  <Text style={[styles.label, { color: colors.text }]}>
+                    Confirm password<Text style={styles.required}> *</Text>
+                  </Text>
+                  <View
+                    style={[
+                      styles.inputWrap,
+                      {
+                        backgroundColor: colors.surfaceAlt,
+                        borderColor:
+                          focusedField === "confirm"
+                            ? isDark
+                              ? colors.gold
+                              : colors.primary
+                            : colors.border,
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name="lock-outline"
+                      size={18}
+                      color={focusedField === "confirm" ? colors.primary : colors.muted}
+                    />
+                    <TextInput
+                      style={[styles.input, { color: colors.text }]}
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      onFocus={() => setFocusedField("confirm")}
+                      onBlur={() => setFocusedField(null)}
+                      placeholder="Repeat your password"
+                      placeholderTextColor={colors.muted}
+                      secureTextEntry={!showPassword}
+                      returnKeyType="go"
+                      onSubmitEditing={handleSubmit}
+                    />
+                  </View>
+                </>
+              )}
+
+              <Pressable
+                onPress={handleSubmit}
+                disabled={busy}
+                style={({ pressed }) => [
+                  styles.submitWrap,
+                  pressed && styles.pressed,
+                  busy && styles.disabled,
+                ]}
+              >
+                <LinearGradient
+                  colors={isDark ? [colors.champagne, colors.gold] : [colors.heroStart, colors.heroEnd]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.submitGradient}
+                >
+                  <View style={styles.submit}>
+                    {busy ? (
+                      <ActivityIndicator color={colors.onPrimary} />
+                    ) : (
+                      <>
+                        <Text style={[styles.submitText, { color: colors.onPrimary }]}>
+                          {isSignup ? "Create account" : "Sign in"}
+                        </Text>
+                      </>
+                    )}
+                  </View>
+                </LinearGradient>
+              </Pressable>
+
+              {firebaseConfigured && (
+                <View style={styles.modePrompt}>
+                  <Text style={[styles.modePromptText, { color: colors.textSecondary }]}>
+                    {isSignup ? "Already have an account? " : "New user? "}
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setMode(isSignup ? "login" : "signup");
+                      setConfirmPassword("");
+                      requestAnimationFrame(() => scrollRef.current?.scrollTo({ y: 0, animated: false }));
+                    }}
+                    hitSlop={8}
+                  >
+                    <Text style={[styles.modePromptLink, { color: isDark ? colors.goldStrong : colors.primary }]}>
+                      {isSignup ? "Sign in" : "Sign up"}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -469,9 +390,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    justifyContent: "center",
   },
-  submitText: { fontWeight: "700", fontSize: 16, letterSpacing: 0.1 },
+  submitText: { fontWeight: "700", fontSize: 16, letterSpacing: 0.1, textAlign: "center", },
   submitArrow: { width: 32, height: 32, borderRadius: 11, alignItems: "center", justifyContent: "center" },
   modePrompt: {
     flexDirection: "row",
