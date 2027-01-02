@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import CountRing from "../../components/CountRing";
 import AppIcon from "../../components/AppIcon";
 import BrandEmblem from "../../components/BrandEmblem";
 import Sidebar from "../../components/sidebar";
@@ -18,7 +20,9 @@ import { Avatar, SectionHeader } from "../../components/ui";
 import { API_ROOT } from "../../lib/config.js";
 import { cloudList, subscribeCloudChanges } from "../../lib/cloud-data";
 import { firebaseConfigured } from "../../lib/firebase";
+import { loadCompany, subscribeCompany } from "../../lib/company-settings";
 import { useAppTheme } from "../../lib/theme";
+import { urduFontStyle } from "../../lib/urdu-font";
 
 const endpoints = ["products", "orders", "customers", "employees"];
 const countItems = (payload, name) => {
@@ -28,11 +32,26 @@ const countItems = (payload, name) => {
   return null;
 };
 
+function countShares(values) {
+  if (values.some(value => value === null)) return values.map(() => null);
+  const total = values.reduce((sum, value) => sum + value, 0);
+  if (!total) return values.map(() => 0);
+  const exact = values.map(value => value * 100 / total);
+  const shares = exact.map(Math.floor);
+  const remainderOrder = exact.map((value, index) => ({ index, fraction: value - shares[index] }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  const remaining = 100 - shares.reduce((sum, value) => sum + value, 0);
+  for (let i = 0; i < remaining; i++) shares[remainderOrder[i].index]++;
+  return shares;
+}
+
 export default function Dashboard() {
   const router = useRouter();
   const { colors, isDark, shadow } = useAppTheme();
   const insets = useSafeAreaInsets();
   const [user, setUser] = useState(null);
+  const [company, setCompany] = useState(null);
+  const [failedLogo, setFailedLogo] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [counts, setCounts] = useState({
     products: null,
@@ -79,6 +98,11 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!firebaseConfigured) return;
+    return subscribeCompany(setCompany, () => {});
+  }, []);
+
+  useEffect(() => {
+    if (!firebaseConfigured) return;
     let disposed = false;
     let unsubscribe;
     subscribeCloudChanges(() => { if (!disposed) void load(); }, () => setConnected(false))
@@ -89,9 +113,20 @@ export default function Dashboard() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await load();
-    setRefreshing(false);
+    try {
+      await Promise.allSettled([
+        load(),
+        ...(firebaseConfigured ? [loadCompany().then(setCompany)] : []),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
   };
+
+  const companyName = company?.name?.trim() || "Wholesale Retail";
+  const companyLogo = company?.logo?.trim();
+  const companyDetails = [company?.industry?.trim(), company?.address?.trim()].filter(Boolean).join(" - ")
+    || "Manage inventory, run fast POS billing, and track store receivables in real time.";
 
   const firstName =
     user?.name?.split(" ")[0] || user?.username?.split(" ")[0] || "there";
@@ -139,6 +174,7 @@ export default function Dashboard() {
       path: "/employees",
     },
   ];
+  const shares = countShares(stats.map(item => item.value));
 
   const shortcuts = [
     {
@@ -190,7 +226,7 @@ export default function Dashboard() {
     connected === false
       ? "Server offline"
       : connected
-      ? "Live synced"
+      ? "Live"
       : "Connecting...";
 
   return (
@@ -257,11 +293,19 @@ export default function Dashboard() {
           <View style={styles.heroTop}>
             <View style={styles.heroBrand}>
               <View style={styles.emblemWrap}>
-                <BrandEmblem size={30} />
+                {companyLogo && failedLogo !== companyLogo ? (
+                  <Image
+                    source={{ uri: companyLogo }}
+                    style={styles.companyLogo}
+                    resizeMode="contain"
+                    accessibilityLabel={`${companyName} logo`}
+                    onError={() => setFailedLogo(companyLogo)}
+                  />
+                ) : <BrandEmblem size={30} />}
               </View>
-              <View>
-                <Text style={styles.heroLabel}>ACTIVE STORE</Text>
-                <Text style={styles.heroTitle}>Wholesale Retail</Text>
+              <View style={styles.heroBrandText}>
+                {/* <Text style={styles.heroLabel}>ACTIVE STORE</Text> */}
+                <Text style={[styles.heroTitle, urduFontStyle(companyName, 18)]}>{companyName}</Text>
               </View>
             </View>
             <Pressable
@@ -273,9 +317,7 @@ export default function Dashboard() {
             </Pressable>
           </View>
 
-          <Text style={styles.heroCopy}>
-            Manage inventory, run fast POS billing, and track store receivables in real time.
-          </Text>
+          <Text style={[styles.heroCopy, urduFontStyle(companyDetails, 13)]}>{companyDetails}</Text>
 
           <View style={styles.heroBottom}>
             <View style={styles.statusPill}>
@@ -287,43 +329,42 @@ export default function Dashboard() {
               onPress={() => router.push("/(tabs)/pos")}
               style={({ pressed }) => [styles.heroCta, pressed && { opacity: 0.86 }]}
             >
-              <Text style={styles.heroCtaText}>Start sale</Text>
+              <Text style={styles.heroCtaText}>Start Sale</Text>
               <AppIcon name="arrow-right" size={15} color="#0B1F44" strokeWidth={2.4} />
             </Pressable>
           </View>
         </LinearGradient>
 
         {/* KPI Grid */}
-        <SectionHeader title="Business overview" meta="Live counts" />
+        <SectionHeader title="Business Overview" />
         <View style={styles.statsGrid}>
-          {stats.map((item) => (
+          {stats.map((item, index) => (
             <Pressable
               key={item.label}
               onPress={() => router.push(item.path)}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.label}, ${item.value === null ? "count unavailable" : item.value.toLocaleString()}, ${shares[index] === null ? "share unavailable" : `${shares[index]} percent of total`}`}
               style={({ pressed }) => [
                 styles.statCard,
-                shadow.sm,
                 { backgroundColor: colors.surface, borderColor: colors.border },
                 pressed && styles.pressed,
               ]}
             >
-              <View style={styles.statTopRow}>
-                <View style={[styles.statIcon, { backgroundColor: item.bg }]}>
-                  <AppIcon name={item.icon} size={18} color={item.fg} />
-                </View>
-                <AppIcon name="chevron-right" size={16} color={colors.muted} />
-              </View>
-              <Text style={[styles.statValue, { color: colors.text }]}>
-                {item.value === null ? "—" : item.value.toLocaleString()}
-              </Text>
-              <Text style={[styles.statLabel, { color: colors.text }]}>{item.label}</Text>
-              <Text style={[styles.statSub, { color: colors.muted }]}>{item.sub}</Text>
+              <CountRing
+                value={item.value}
+                percent={shares[index]}
+                color={(isDark ? ["#87A9E8", "#F5D884", "#5F8BC8", "#CDA04D"] : [colors.primary, colors.gold, "#537CB8", "#99691E"])[index]}
+                track={colors.border}
+                textColor={colors.text}
+                mutedColor={colors.textSecondary}
+                label={item.label}
+              />
             </Pressable>
           ))}
         </View>
 
         {/* Quick Access */}
-        <SectionHeader title="Quick access" meta="Daily workflows" />
+        <SectionHeader title="Quick access"/>
         <View style={styles.shortcutList}>
           {shortcuts.map((item) => (
             <Pressable
@@ -431,7 +472,9 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.06)",
   },
   heroTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  heroBrand: { flexDirection: "row", alignItems: "center", gap: 11 },
+  heroBrand: { flex: 1, flexDirection: "row", alignItems: "center", gap: 11, marginRight: 10 },
+  heroBrandText: { flex: 1, minWidth: 0 },
+  companyLogo: { width: 34, height: 34, borderRadius: 9 },
   emblemWrap: {
     width: 44,
     height: 44,
@@ -443,7 +486,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   heroLabel: { color: "#F5D884", fontSize: 9, fontWeight: "800", letterSpacing: 1.4 },
-  heroTitle: { color: "#FFFFFF", fontSize: 18, fontWeight: "800", marginTop: 2, letterSpacing: -0.3 },
+  heroTitle: { color: "#FFFFFF", fontSize: 24, fontWeight: "800", marginTop: 2, letterSpacing: -0.3 },
   refreshBtn: {
     width: 36,
     height: 36,
@@ -500,25 +543,28 @@ const styles = StyleSheet.create({
     width: "48.2%",
     borderRadius: 18,
     borderWidth: 1,
-    padding: 15,
+    paddingHorizontal: 4,
+    paddingVertical: 12,
+    alignItems: "center",
   },
-  statTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  statIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
+  ringWrap: { width: 124, height: 124, justifyContent: "center", alignItems: "center" },
+  ringCenter: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 13,
   },
   statValue: {
-    fontSize: 27,
+    fontSize: 24,
     fontWeight: "800",
     letterSpacing: -0.6,
-    marginTop: 14,
     fontVariant: ["tabular-nums"],
   },
   statLabel: { fontSize: 13, fontWeight: "700", marginTop: 2 },
-  statSub: { fontSize: 11, marginTop: 1 },
   shortcutList: { gap: 10, marginBottom: 24 },
   shortcutCard: {
     flexDirection: "row",

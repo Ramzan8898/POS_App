@@ -471,7 +471,7 @@ export default function POSScreen() {
             />
             <View style={{ flex: 1 }}>
               <Text style={[styles.customerEyebrow, { color: colors.goldText }]}>
-                {isWalkInSelected ? "DEFAULT · CASH ONLY" : "SELECTED CUSTOMER"}
+                {isWalkInSelected ? "SELECT CUSTOMER" : "SELECTED CUSTOMER"}
               </Text>
               <Text numberOfLines={1} style={[styles.customerName, { color: colors.text }]}>
                 {selectedCustomer ? selectedCustomer.name : WALK_IN_NAME}
@@ -515,8 +515,8 @@ export default function POSScreen() {
 
         {/* PRODUCTS HEADER + SEARCH */}
         <SectionHeader
-          title="Catalog"
-          meta={`${filtered.length} products`}
+          title="Products"
+          meta={`${filtered.length} available`}
           style={{ marginTop: 18, marginBottom: 10 }}
         />
         <SearchBar
@@ -1046,7 +1046,7 @@ export default function POSScreen() {
                   Select Customer
                 </Text>
                 <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>
-                  {filteredCustomers.length} options available
+                  {filteredCustomers.length} available
                 </Text>
               </View>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -1128,7 +1128,7 @@ export default function POSScreen() {
                       </Text>
                       <Text numberOfLines={1} style={[styles.custMeta, { color: colors.textSecondary }]}>
                         {isWalk
-                          ? "Default counter sale · Pay in full"
+                          ? "Pay in full"
                           : item.shopname || item.phone || item.notes || "Customer account"}
                       </Text>
                     </View>

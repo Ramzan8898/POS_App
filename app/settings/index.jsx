@@ -7,8 +7,10 @@ import * as Sharing from 'expo-sharing';
 import { collection, getDocsFromServer } from 'firebase/firestore';
 import { firestore } from '../../lib/firebase';
 import Header from '../../components/header';
+import AppIcon from '../../components/AppIcon';
 import { loadCompany, saveCompanySettings } from '../../lib/company-settings';
 import { useAppTheme } from '../../lib/theme';
+import { urduFontStyle } from '../../lib/urdu-font';
 
 const tabs = ['Company', 'Tax & documents', 'Sales rules', 'Backup', 'Preferences'];
 const backupCollections = ['meta', 'sequences', 'users', 'auditLog', 'categories', 'units', 'products', 'productUnits', 'parties', 'accounts', 'documents', 'documentLines', 'stockMovements', 'ledger', 'payments', 'settlements', 'accountTxns', 'expenseCategories', 'expenses', 'recurringExpenses', 'dayCloses', 'stockCounts', 'stockCountLines'];
@@ -87,8 +89,8 @@ export default function Settings() {
     <View style={[styles.screen, { backgroundColor: colors.canvas }]}>
       <Header title="Settings" showBack />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} contentContainerStyle={styles.tabRow}>
-        {tabs.map(t => <Pressable key={t} onPress={() => setTab(t)} style={[styles.tab, { backgroundColor: tab === t ? colors.primarySoft : colors.surface }]}>
-          <Text style={{ color: tab === t ? colors.primary : colors.textSecondary, fontWeight: '700' }}>{t}</Text>
+        {tabs.map(t => <Pressable key={t} onPress={() => setTab(t)} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={[styles.tab, styles.sectionTab, { backgroundColor: tab === t ? colors.primarySoft : colors.surface, borderColor: tab === t ? colors.primary : colors.border }]}>
+          <Text style={[styles.tabText, { color: tab === t ? colors.primary : colors.textSecondary }]}>{t}</Text>
         </Pressable>)}
       </ScrollView>
       {loading ? <ActivityIndicator color={colors.primary} /> : (
@@ -98,21 +100,42 @@ export default function Settings() {
             {(fields[tab] || []).map(([key, label, multiline]) => (
               <View key={key} style={styles.field}>
                 <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>{label}</Text>
-                <TextInput style={[styles.input, inputStyle, multiline && styles.multiline]} value={String(draft[key] ?? '')}
+                <TextInput style={[styles.input, inputStyle, multiline && styles.multiline, urduFontStyle(draft[key], 16)]} value={String(draft[key] ?? '')}
                   onChangeText={v => change(key, key === 'currency' ? v.toUpperCase() : v)}
                   multiline={!!multiline} keyboardType={key === 'email' ? 'email-address' : key === 'discountLimitPct' ? 'decimal-pad' : 'default'}
                   autoCapitalize={key === 'email' ? 'none' : 'sentences'} />
               </View>
             ))}
             {tab === 'Company' && <>
-              <Text style={{ color: colors.text, fontWeight: '700' }}>Business logo</Text>
-              {!!draft.logo && <Image source={{ uri: draft.logo }} style={styles.logo} />}
-              <Pressable onPress={pickLogo}><Text style={{ color: colors.primary }}>Choose logo</Text></Pressable>
-              {!!draft.logo && <Pressable onPress={() => change('logo', '')}><Text style={{ color: colors.primary }}>Remove logo</Text></Pressable>}
-              <Text style={{ color: colors.text, fontWeight: '700' }}>Document language</Text>
-              <View style={styles.row}>{['en', 'ur'].map(l => <Pressable key={l} onPress={() => change('language', l)} style={[styles.tab, { backgroundColor: draft.language === l ? colors.primarySoft : colors.surface }]}>
-                <Text style={{ color: colors.text }}>{l === 'en' ? 'English' : 'اردو'}</Text>
-              </Pressable>)}</View>
+              <View style={[styles.settingPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Text style={[styles.panelTitle, { color: colors.text }]}>Business logo</Text>
+                <View style={styles.logoRow}>
+                  <View style={[styles.logoPreview, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                    {draft.logo ? <Image source={{ uri: draft.logo }} style={styles.logo} /> : <AppIcon name="storefront-outline" size={25} color={colors.textSecondary} />}
+                  </View>
+                  <View style={styles.logoInfo}>
+                    <Text style={[styles.panelHint, { color: colors.textSecondary }]}>Shown on your store card and invoices</Text>
+                    <View style={styles.logoActions}>
+                      <Pressable onPress={pickLogo} style={({ pressed }) => [styles.outlineButton, { borderColor: colors.borderStrong, backgroundColor: colors.primarySoft }, pressed && styles.pressed]}>
+                        <AppIcon name="image-plus" size={14} color={colors.primary} />
+                        <Text style={[styles.buttonText, { color: colors.primary }]}>{draft.logo ? 'Change logo' : 'Choose logo'}</Text>
+                      </Pressable>
+                      {!!draft.logo && <Pressable onPress={() => change('logo', '')} style={({ pressed }) => [styles.removeButton, pressed && styles.pressed]}>
+                        <Text style={[styles.buttonText, { color: colors.danger }]}>Remove</Text>
+                      </Pressable>}
+                    </View>
+                  </View>
+                </View>
+              </View>
+              <View style={[styles.settingPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Text style={[styles.panelTitle, { color: colors.text }]}>Document language</Text>
+                <View style={[styles.languageSwitch, { backgroundColor: colors.surfaceAlt }]}>
+                  {['en', 'ur'].map(l => <Pressable key={l} onPress={() => change('language', l)} accessibilityRole="button" accessibilityState={{ selected: draft.language === l }} style={({ pressed }) => [styles.languageOption, draft.language === l && { backgroundColor: colors.surface, borderColor: colors.goldBorder }, pressed && styles.pressed]}>
+                    {draft.language === l && <AppIcon name="check" size={14} color={colors.goldText} />}
+                    <Text style={[styles.buttonText, { color: draft.language === l ? colors.text : colors.textSecondary }, l === 'ur' && urduFontStyle('اردو', 12)]}>{l === 'en' ? 'English' : 'اردو'}</Text>
+                  </Pressable>)}
+                </View>
+              </View>
             </>}
             {tab === 'Tax & documents' && <View style={styles.row}>
               <Text style={{ color: colors.text, flex: 1 }}>Prices already include tax</Text>
@@ -135,10 +158,10 @@ export default function Settings() {
                 <Text style={{ color: colors.text }}>{m}</Text>
               </Pressable>)}</View>
             </> : null}
-            {dirty && <View style={styles.row}>
-              <Pressable onPress={() => setDraft(original)} disabled={saving}><Text style={{ color: colors.textSecondary }}>Discard</Text></Pressable>
-              <Pressable onPress={save} disabled={saving} style={[styles.tab, { backgroundColor: colors.primary }]}>
-                <Text style={{ color: '#fff', fontWeight: '700' }}>{saving ? 'Saving…' : 'Save settings'}</Text>
+            {dirty && <View style={[styles.saveRow, { borderTopColor: colors.border }]}>
+              <Pressable onPress={() => setDraft(original)} disabled={saving} style={({ pressed }) => [styles.removeButton, pressed && styles.pressed]}><Text style={[styles.buttonText, { color: colors.textSecondary }]}>Cancel</Text></Pressable>
+              <Pressable onPress={save} disabled={saving} style={({ pressed }) => [styles.saveButton, { backgroundColor: colors.primary }, pressed && styles.pressed]}>
+                <Text style={[styles.buttonText, { color: colors.onPrimary }]}>{saving ? 'Saving…' : 'Save settings'}</Text>
               </Pressable>
             </View>}
           </>}
@@ -149,11 +172,30 @@ export default function Settings() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 }, tabs: { flexGrow: 0 }, tabRow: { gap: 8, padding: 14 },
+  screen: { flex: 1 },
+  tabs: { flexGrow: 0, flexShrink: 0, height: 48 },
+  tabRow: { gap: 8, paddingHorizontal: 14, alignItems: 'center' },
   tab: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
+  sectionTab: { minHeight: 30, justifyContent: 'center', paddingVertical: 4, borderWidth: 1, borderRadius: 15 },
+  tabText: { fontSize: 12, fontWeight: '600' },
   content: { padding: 18, gap: 16 }, field: { gap: 6 },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11 },
   multiline: { minHeight: 84, textAlignVertical: 'top' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logo: { width: 90, height: 90, resizeMode: 'contain' }
+  settingPanel: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 12 },
+  panelTitle: { fontSize: 14, fontWeight: '700' },
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  logoPreview: { width: 62, height: 62, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 46, height: 46, resizeMode: 'contain' },
+  logoInfo: { flex: 1, gap: 8 },
+  panelHint: { fontSize: 12, lineHeight: 17 },
+  logoActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  outlineButton: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
+  removeButton: { paddingHorizontal: 6, paddingVertical: 8 },
+  buttonText: { fontSize: 12, fontWeight: '700' },
+  languageSwitch: { flexDirection: 'row', borderRadius: 12, padding: 3, gap: 3 },
+  languageOption: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: 9, borderWidth: 1, borderColor: 'transparent', paddingVertical: 8 },
+  saveRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 12, borderTopWidth: 1, paddingTop: 12 },
+  saveButton: { borderRadius: 11, paddingHorizontal: 16, paddingVertical: 10 },
+  pressed: { opacity: 0.75 }
 });

@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { urduFontStyle } from "../../lib/urdu-font";
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library/legacy";
 import * as Print from "expo-print";
@@ -208,11 +209,11 @@ export default function Receipt() {
                   <BrandEmblem size={42} />
                 </View>
               )}
-              <Text style={styles.companyName}>
+              <Text style={[styles.companyName, urduFontStyle(company?.name, 20)]}>
                 {company?.name || "Wholesale Retail"}
               </Text>
               {company?.address ? (
-                <Text style={styles.companyInfo}>{company.address}</Text>
+                <Text style={[styles.companyInfo, urduFontStyle(company.address, 13)]}>{company.address}</Text>
               ) : null}
               {company?.phone ? (
                 <Text style={styles.companyInfo}>Phone: {company.phone}</Text>
@@ -252,7 +253,7 @@ export default function Receipt() {
                     },
                   ]}
                 >
-                  <Text numberOfLines={2} style={[styles.col1, styles.itemName]}>
+                  <Text numberOfLines={2} style={[styles.col1, styles.itemName, urduFontStyle(item.product?.product_name || item.name, 13)]}>
                     {item.product?.product_name || item.name || "Item"}
                   </Text>
                   <Text style={[styles.col2, styles.itemPrice]}>

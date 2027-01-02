@@ -1,8 +1,13 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useFonts } from "expo-font";
 import { ThemeProvider, useAppTheme } from "../lib/theme";
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    JameelNooriNastaliq: require("../assets/fonts/JameelNooriNastaliq.ttf"),
+  });
+  if (!fontsLoaded && !fontError) return null;
   return (
     <ThemeProvider>
       <AppNavigator />
